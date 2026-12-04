@@ -32,3 +32,14 @@ export function table(rows: [string, string][]): string {
 export function button(href: string, label: string): string {
   return `<p style="margin:16px 0;"><a href="${esc(href)}" style="display:inline-block;background:#7a1f1f;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;">${esc(label)}</a></p>`;
 }
+
+/** Social icons (PNG, since email apps do not show SVG) with the name beside each, for when images are off. */
+export function socialRow(siteUrl: string, links: [string, string][]): string {
+  const base = siteUrl.replace(/\/+$/, '');
+  return `<p style="margin:4px 0 16px;">${links
+    .map(
+      ([name, url]) =>
+        `<a href="${esc(url)}" style="display:inline-block;margin:0 14px 6px 0;color:#1f1b16;text-decoration:none;vertical-align:middle;"><img src="${esc(`${base}/email/${name.toLowerCase()}.png`)}" width="28" height="28" alt="" style="vertical-align:middle;border:0;margin-right:6px;">${esc(name)}</a>`,
+    )
+    .join('')}</p>`;
+}

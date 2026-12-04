@@ -3,7 +3,7 @@ import { l10nText } from '../shared/l10n.js';
 import { formatLKR } from '../shared/pricing.js';
 import { bookTitles, buildOrderUrl, buildTrackUrl } from '../shared/templates.js';
 import type { Lang, L10n, OrderDoc } from '../shared/types.js';
-import { button, esc, layout, table } from './html.js';
+import { button, esc, layout, socialRow, table } from './html.js';
 import type { EmailContent } from './types.js';
 
 const T = {
@@ -35,6 +35,8 @@ const T = {
     backSubject: 'පොත නැවත ලබා ගත හැක',
     backBody: 'ඔබ ඉල්ලූ පොත දැන් නැවත ඇණවුම් කළ හැක:',
     orderNow: 'දැන් ඇණවුම් කරන්න',
+    followUs: 'නව පොත් සහ ලිපි ගැන දැනුවත් වීමට අපව අනුගමනය කරන්න:',
+    followInvite: 'ශ්‍රී ලංකාවේ සැඟවුණු ඉතිහාසය ගැන තවත් දැනගැනීමට කරුණාකර අපව අනුගමනය කරන්න!',
   },
   en: {
     siteName: 'Books by Ajith Amarasinghe',
@@ -65,6 +67,8 @@ const T = {
     backSubject: 'The book is available again',
     backBody: 'The book you asked about can be ordered again:',
     orderNow: 'Order now',
+    followUs: 'Follow us for news about new books and articles:',
+    followInvite: 'Please follow us to discover more of Sri Lanka’s hidden history!',
   },
   ta: {
     siteName: 'வைத்தியர் அஜித் அமரசிங்க புத்தகங்கள்',
@@ -94,8 +98,22 @@ const T = {
     backSubject: 'புத்தகம் மீண்டும் கிடைக்கிறது',
     backBody: 'நீங்கள் கேட்ட புத்தகத்தை இப்போது மீண்டும் ஆர்டர் செய்யலாம்:',
     orderNow: 'இப்போதே ஆர்டர் செய்யுங்கள்',
+    followUs: 'புதிய நூல்கள் மற்றும் கட்டுரைகள் பற்றி அறிய எங்களைப் பின்தொடருங்கள்:',
+    followInvite: 'இலங்கையின் மறைந்திருக்கும் வரலாற்றைப் பற்றி மேலும் அறிய எங்களைப் பின்தொடருங்கள்!',
   },
 } as const;
+
+type SocialName = 'Facebook' | 'YouTube' | 'TikTok';
+function socialLinks(order: OrderDoc): [SocialName, string][] {
+  const s = order.social ?? {};
+  return (
+    [
+      ['Facebook', s.facebook],
+      ['YouTube', s.youtube],
+      ['TikTok', s.tiktok],
+    ] as [SocialName, string | undefined][]
+  ).filter((x): x is [SocialName, string] => !!x[1] && /^https:\/\//.test(x[1]));
+}
 
 function itemsHtml(order: OrderDoc, lang: Lang): string {
   return order.items
@@ -117,6 +135,8 @@ function customerEmail(
   intro: string,
   extraRows: [string, string][] = [],
   outro = '',
+  // Social links: a short line after the first paragraph, or an invitation at the end.
+  follow?: 'afterIntro' | 'end',
 ): EmailContent {
   const lang = order.lang;
   const t = T[lang];
@@ -132,16 +152,24 @@ function customerEmail(
     [t.total, esc(formatLKR(order.totals.grandTotalLKR))],
     ...extraRows.map(([k, v]) => [k, esc(v)] as [string, string]),
   ];
+  const links = socialLinks(order);
+  const followText = follow === 'end' ? t.followInvite : t.followUs;
+  const followHtml =
+    follow && links.length
+      ? `<p style="margin:16px 0 4px;">${esc(followText)}</p>${socialRow(siteUrl, links)}`
+      : '';
+  const followPlain = follow && links.length ? [followText, ...links.map(([n, u]) => `${n}: ${u}`)] : [];
   const html = layout(
     lang,
     t[subjectKey],
-    `<p>${esc(t.hello)} ${esc(order.customer.name)},</p><p>${esc(intro)}</p>${table(rows)}${outro ? `<p>${esc(outro)}</p>` : ''}${button(trackUrl, t.track)}`,
+    `<p>${esc(t.hello)} ${esc(order.customer.name)},</p><p>${esc(intro)}</p>${follow === 'afterIntro' ? followHtml : ''}${table(rows)}${outro ? `<p>${esc(outro)}</p>` : ''}${button(trackUrl, t.track)}${follow === 'end' ? followHtml : ''}`,
     `${esc(t.siteName)} · ${esc(footer)}`,
   );
   const text = [
     `${t.hello} ${order.customer.name},`,
     '',
     intro,
+    ...(follow === 'afterIntro' && followPlain.length ? ['', ...followPlain] : []),
     '',
     `${t.orderId}: ${order.orderId}`,
     itemsText(order, lang),
@@ -150,6 +178,7 @@ function customerEmail(
     outro,
     '',
     `${t.track}: ${trackUrl}`,
+    ...(follow === 'end' && followPlain.length ? ['', ...followPlain] : []),
     '',
     footer,
   ].join('\n');
@@ -160,17 +189,25 @@ export const customerConfirmation = (order: OrderDoc, siteUrl: string) =>
   customerEmail(order, siteUrl, 'confirmSubject', T[order.lang].confirmBody);
 
 export const customerVerified = (order: OrderDoc, siteUrl: string) =>
-  customerEmail(order, siteUrl, 'verifiedSubject', T[order.lang].verifiedBody);
+  customerEmail(order, siteUrl, 'verifiedSubject', T[order.lang].verifiedBody, [], '', 'afterIntro');
 
 export const customerPacked = (order: OrderDoc, siteUrl: string) =>
   customerEmail(order, siteUrl, 'packedSubject', T[order.lang].packedBody);
 
 export const customerDispatched = (order: OrderDoc, siteUrl: string) => {
   const t = T[order.lang];
-  return customerEmail(order, siteUrl, 'dispatchedSubject', t.dispatchedBody, [
-    [t.courier, order.dispatch?.courier ?? ''],
-    ...(order.dispatch?.trackingNo ? [[t.trackingNo, order.dispatch.trackingNo] as [string, string]] : []),
-  ]);
+  return customerEmail(
+    order,
+    siteUrl,
+    'dispatchedSubject',
+    t.dispatchedBody,
+    [
+      [t.courier, order.dispatch?.courier ?? ''],
+      ...(order.dispatch?.trackingNo ? [[t.trackingNo, order.dispatch.trackingNo] as [string, string]] : []),
+    ],
+    '',
+    'end',
+  );
 };
 
 export const customerRejected = (order: OrderDoc, siteUrl: string) => {

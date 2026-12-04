@@ -32,6 +32,27 @@ describe('email templates', () => {
   it('Sinhala confirmation uses Sinhala text', () => {
     expect(customerVerified(testOrder({ lang: 'si' }), site).html).toContain('රිසිට්පත');
   });
+  it('payment and posted emails invite customers to follow us', () => {
+    const social = { facebook: 'https://fb.example/p', youtube: 'https://yt.example/c', tiktok: undefined };
+    const o = testOrder({
+      lang: 'en',
+      social,
+      dispatch: { courier: 'Demo Courier', trackingNo: null, trackingUrl: null, dispatchedAt: null },
+    });
+    const v = customerVerified(o, site);
+    // Right after the first paragraph, before the order table.
+    expect(v.html.indexOf('Follow us')).toBeLessThan(v.html.indexOf('Order number'));
+    expect(v.html).toContain(`${site}/email/facebook.png`);
+    expect(v.html).toContain('href="https://yt.example/c"');
+    expect(v.html).not.toContain('tiktok.png');
+    expect(v.text).toContain('Facebook: https://fb.example/p');
+    const d = customerDispatched(o, site);
+    expect(d.html.indexOf('hidden history')).toBeGreaterThan(d.html.indexOf('Track your order'));
+    expect(d.text).toContain('YouTube: https://yt.example/c');
+    // Nothing when no links are set, and not in other emails.
+    expect(customerVerified(testOrder({ lang: 'en' }), site).html).not.toContain('Follow us');
+    expect(customerRejected(o, site).html).not.toContain('email/facebook.png');
+  });
   it('team email has full details and the admin link', () => {
     const e = teamNewOrder(testOrder({ totalMismatch: true, clientExpectedTotalLKR: 4000 }), site);
     expect(e.text).toContain('94770000001');

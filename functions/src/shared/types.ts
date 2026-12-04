@@ -160,6 +160,8 @@ export interface OrderDoc {
   trackKey?: string;
   /** Our WhatsApp number for customer emails, added when an email is built (never stored). */
   contactWhatsapp?: string;
+  /** Our social pages for customer emails, added when an email is built (never stored). */
+  social?: { facebook?: string; youtube?: string; tiktok?: string };
   /** Bank-transfer reference shown to the customer before payment (order number without dashes). */
   paymentRef?: string;
   items: OrderItem[];

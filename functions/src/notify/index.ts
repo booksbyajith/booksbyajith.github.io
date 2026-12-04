@@ -10,6 +10,11 @@ export async function notify(stored: OrderDoc, event: NotifyEvent) {
     ...stored,
     trackKey: trackKeyFor(stored.orderId),
     contactWhatsapp: settings.pub.contact.whatsappNumber || undefined,
+    social: {
+      facebook: settings.pub.contact.facebookPageUrl || undefined,
+      youtube: settings.pub.contact.youtubeUrl || undefined,
+      tiktok: settings.pub.contact.tiktokUrl || undefined,
+    },
   };
   const sends = planSends(order, event, settings);
   return runSends(
