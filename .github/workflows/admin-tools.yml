@@ -54,6 +54,11 @@ jobs:
           set -euo pipefail
           gcloud services enable secretmanager.googleapis.com --project "$PROJECT"
           put() {
+            # Only add a new (billed) version when the value really changed.
+            if [ "$(gcloud secrets versions access latest --secret="$1" --project "$PROJECT" 2>/dev/null)" = "$2" ]; then
+              echo "$1: unchanged"
+              return
+            fi
             printf '%s' "$2" | pnpm exec firebase functions:secrets:set "$1" --data-file - --project "$PROJECT" --force --non-interactive > /dev/null
             echo "$1: saved"
           }

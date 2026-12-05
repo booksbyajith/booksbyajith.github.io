@@ -64,3 +64,8 @@ jobs:
               --member=allUsers --project "${{ vars.FIREBASE_PROJECT_ID }}" --quiet >/dev/null
             echo "ok: $f"
           done
+      # Secret Manager bills each stored secret version (only 6 are free). Every secret change
+      # adds a version, so after each deploy destroy the versions no deployed function uses.
+      - name: Remove unused secret versions
+        if: inputs.functions
+        run: pnpm exec firebase functions:secrets:prune --force --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
