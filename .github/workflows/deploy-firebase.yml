@@ -69,3 +69,22 @@ jobs:
       - name: Remove unused secret versions
         if: inputs.functions
         run: pnpm exec firebase functions:secrets:prune --force --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+      # The functions were just deployed against each secret's latest version, so older
+      # versions (enabled or disabled, both billed) are no longer used: destroy them.
+      - name: Destroy old secret versions
+        if: inputs.functions
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          for s in $(gcloud secrets list --project "$PROJECT" --format='value(name.basename())'); do
+            latest=$(gcloud secrets versions list "$s" --project "$PROJECT" --filter='state=ENABLED' \
+              --sort-by='~createTime' --limit=1 --format='value(name.basename())')
+            n=0
+            for v in $(gcloud secrets versions list "$s" --project "$PROJECT" --filter='state!=DESTROYED' --format='value(name.basename())'); do
+              [ "$v" = "$latest" ] && continue
+              gcloud secrets versions destroy "$v" --secret "$s" --project "$PROJECT" --quiet >/dev/null
+              n=$((n + 1))
+            done
+            echo "$s: kept version $latest, destroyed $n older"
+          done
