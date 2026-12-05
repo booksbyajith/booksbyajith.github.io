@@ -16,6 +16,15 @@ const dict = pick(lang, ['track.', 'status.']);
   <section class="container-page pt-12 pb-10 md:pt-16">
     <h1 class="page-title">{t('track.title')}</h1>
     <p class="track-intro mt-2 max-w-prose text-lg text-ink-soft">{t('track.intro')}</p>
+    <script is:inline>
+      // Opened from a tracking link: show "loading" straight away instead of the empty form.
+      if (/\/[0-9a-f]{32}$/i.test(decodeURIComponent(location.hash)))
+        document.documentElement.dataset.trackDirect = 'true';
+    </script>
+    <div class="track-ssr-loading card mt-6 items-center gap-3 p-5" role="status">
+      <span class="track-spinner" aria-hidden="true"></span>
+      <span>{t('track.loading')}</span>
+    </div>
     <div class="mt-6">
       <TrackApp client:load lang={lang} dict={dict} />
     </div>
@@ -26,5 +35,34 @@ const dict = pick(lang, ['track.', 'status.']);
   /* Opened from a tracking link: the "enter your details" line isn't needed. */
   :root[data-track-direct] .track-intro {
     display: none;
+  }
+  /* Before the tracker loads on a tracking link: spinner only, no form or empty device list. */
+  :root .track-ssr-loading {
+    display: none;
+  }
+  :root[data-track-direct]:not([data-track-ready]) .track-ssr-loading {
+    display: flex;
+  }
+  :root[data-track-direct]:not([data-track-ready]) .track-ssr-loading + div {
+    display: none;
+  }
+  .track-spinner {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    border-radius: 9999px;
+    border: 2px solid var(--color-line, #dccfb4);
+    border-top-color: var(--color-maroon, #7a1f1f);
+    animation: track-spin 0.8s linear infinite;
+  }
+  @keyframes track-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .track-spinner {
+      animation-duration: 2.4s;
+    }
   }
 </style>

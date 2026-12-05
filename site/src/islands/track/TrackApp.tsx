@@ -34,6 +34,15 @@ const FLOW: OrderStatus[] = [
   'delivered',
 ];
 
+function TrackLoading({ label }: { label: string }) {
+  return (
+    <div class="card mt-6 flex items-center gap-3 p-5" role="status" data-testid="track-loading">
+      <span class="track-spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}
+
 export default function TrackApp({ lang, dict }: Props) {
   const t = makeT(dict);
   const [orderId, setOrderId] = useState('');
@@ -49,6 +58,10 @@ export default function TrackApp({ lang, dict }: Props) {
     if (direct) document.documentElement.dataset.trackDirect = 'true';
     else delete document.documentElement.dataset.trackDirect;
   }, [direct]);
+  // The page's own placeholder spinner (shown before this island loads) hides once we take over.
+  useEffect(() => {
+    document.documentElement.dataset.trackReady = 'true';
+  }, []);
   const [mine, setMine] = useState<MyOrder[]>([]);
   const hydrated = useHydrated();
 
@@ -174,6 +187,8 @@ export default function TrackApp({ lang, dict }: Props) {
           </form>
         )}
 
+        {(busy || (direct && !result && !error)) && <TrackLoading label={t('track.loading')} />}
+
         {result && (
           <section class="card mt-6 p-5" aria-labelledby="tl-h" data-testid="track-result">
             <p class="font-mono text-xl font-bold">{result.orderId}</p>
@@ -229,7 +244,7 @@ export default function TrackApp({ lang, dict }: Props) {
           </section>
         )}
       </div>
-      <aside>
+      <aside class={direct && mine.length === 0 ? 'hidden' : ''}>
         <h2 class="font-sans text-lg font-semibold">{t('track.myOrders')}</h2>
         {mine.length === 0 ? (
           <p class="mt-2 text-ink-soft">{t('track.myOrders.none')}</p>
