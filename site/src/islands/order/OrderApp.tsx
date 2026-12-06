@@ -175,9 +175,16 @@ export default function OrderApp({
     } else {
       setFields((f) => withGuess(f));
     }
-    const want = new URLSearchParams(location.search).get('book');
-    if (want && books.some((b) => b.slug === want) && !nextCart.some((c) => c.slug === want))
-      nextCart = [...nextCart, { slug: want, qty: 1 }];
+    // "Order this book" links start the cart with just that book (a saved unfinished order keeps
+    // its details, not its books). The link is then dropped so a refresh keeps later changes.
+    const params = new URLSearchParams(location.search);
+    const want = params.get('book');
+    if (want && books.some((b) => b.slug === want)) {
+      nextCart = [{ slug: want, qty: nextCart.find((c) => c.slug === want)?.qty ?? 1 }];
+      params.delete('book');
+      const q = params.toString();
+      history.replaceState(history.state, '', `${location.pathname}${q ? `?${q}` : ''}${location.hash}`);
+    }
     setCart(nextCart);
     void Promise.all([fetchBooks({ fresh: true }), fetchPublicConfig({ fresh: true })]).then(([b, c]) => {
       setLive(b);

@@ -54,6 +54,15 @@ test('refresh mid-form restores every field, the step, the cart and the slip', a
   await expect(page.locator('[data-qty="finding-sinhabahu"]')).toHaveText('2');
   await expect(page.locator('[data-qty="portuguese-era-1505-1594"]')).toHaveText('1');
 
+  // An "Order this book" link starts the cart with just that book, keeping the saved details.
+  await page.goto('order/?book=finding-sinhabahu');
+  await ready(page);
+  await expect(page.locator('[data-qty="finding-sinhabahu"]')).toHaveText('2');
+  await expect(page.locator('[data-qty="portuguese-era-1505-1594"]')).toHaveCount(0);
+  expect(new URL(page.url()).search).toBe('');
+  await page.click('[data-next-step]');
+  await expect(page.locator('#f-name')).toHaveValue(CUSTOMER.name);
+
   // Start over clears everything.
   page.once('dialog', (d) => d.accept());
   await page.click('[data-testid="draft-banner"] button');
