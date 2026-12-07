@@ -30,7 +30,11 @@ export async function handleAnonymiseOldOrders(request: CallableRequest<unknown>
   for (const doc of snap.docs) {
     const order = doc.data() as OrderDoc;
     if (order.slip?.path) await bucket().file(order.slip.path).delete({ ignoreNotFound: true });
-    const notes = await doc.ref.collection('audit').where('type', '==', 'note').get();
+    // Free-text entries (admin notes, the customer's "not received" message) may hold personal details.
+    const notes = await doc.ref
+      .collection('audit')
+      .where('type', 'in', ['note', 'not_received', 'not_received_resolved'])
+      .get();
     const now = Timestamp.now();
     const batch = db().batch();
     batch.update(doc.ref, {
@@ -46,6 +50,7 @@ export async function handleAnonymiseOldOrders(request: CallableRequest<unknown>
       },
       geo: null,
       dedicationNote: null,
+      notReceived: null,
       slip: null,
       search: [order.orderId],
       anonymisedAt: now,

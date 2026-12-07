@@ -7,6 +7,7 @@ import { fail } from '../lib/errors.js';
 import { clientIp, parse, requireAppCheck } from '../lib/guard.js';
 import { enforceRateLimit, hit, peek } from '../lib/rateLimit.js';
 import { isTrackKey } from '../lib/trackKey.js';
+import { deliverIfDue, isDeliveryDue } from '../lib/autoDeliver.js';
 
 export interface TrackOrderResult {
   orderId: string;
@@ -15,6 +16,9 @@ export interface TrackOrderResult {
   courier: string | null;
   trackingNo: string | null;
   trackingUrl: string | null;
+  /** Only for the private tracking link: whether "not received" can be reported, and when it was. */
+  canReportNotReceived: boolean;
+  notReceivedAt: number | null;
 }
 
 const FAIL_WINDOW = 3600;
@@ -40,13 +44,21 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
     fail('not-found', 'NOT_FOUND');
   }
 
+  let current: OrderDoc = order;
+  if (isDeliveryDue(order) && (await deliverIfDue(order.orderId)))
+    current = (await snap.ref.get()).data() as OrderDoc;
+  const viaKey = !!input.key;
+  const open = current.notReceived?.open ? current.notReceived : null;
+
   return {
-    orderId: order.orderId,
-    status: order.status,
-    timeline: order.statusHistory.map((h) => ({ status: h.status, at: toMillis(h.at) })),
-    courier: order.dispatch?.courier ?? null,
-    trackingNo: order.dispatch?.trackingNo || null,
-    trackingUrl: order.dispatch?.trackingUrl ?? null,
+    orderId: current.orderId,
+    status: current.status,
+    timeline: current.statusHistory.map((h) => ({ status: h.status, at: toMillis(h.at) })),
+    courier: current.dispatch?.courier ?? null,
+    trackingNo: current.dispatch?.trackingNo || null,
+    trackingUrl: current.dispatch?.trackingUrl ?? null,
+    canReportNotReceived: viaKey && (current.status === 'dispatched' || current.status === 'delivered'),
+    notReceivedAt: viaKey && open ? toMillis(open.at) : null,
   };
 }
 

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { db, resetAll } from '../helpers/emulator.js';
+import { db, outbox, resetAll, waitFor } from '../helpers/emulator.js';
+import { adminLogin, makeUser } from './adminHelpers.js';
 import { CUSTOMER, placeOrder } from './orderHelpers.js';
 
 test.beforeEach(async () => {
@@ -115,4 +116,84 @@ test('a tracking link with the private key opens on any device without the phone
   // A bad link falls back to the form.
   await expect(other.locator('#t-last4')).toBeVisible();
   await ctx.close();
+});
+
+test('posted orders become delivered after 4 working days; the customer can report not received', async ({
+  page,
+  browser,
+}) => {
+  const orderId = await placeOrder(page);
+  const link = (await page.locator(`a[href*="track/#${orderId}/"]`).first().getAttribute('href'))!;
+  const key = link.split(`#${orderId}/`)[1];
+  // Posted 10 days ago.
+  const posted = Timestamp.fromMillis(Date.now() - 10 * 86_400_000);
+  await db.doc(`orders/${orderId}`).update({
+    status: 'dispatched',
+    dispatch: { courier: 'Sri Lanka Post', trackingNo: '', trackingUrl: null, dispatchedAt: posted },
+    statusHistory: FieldValue.arrayUnion({ status: 'dispatched', at: posted }),
+  });
+
+  const ctx = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+  const other = await ctx.newPage();
+  await other.goto(`track/#${orderId}/${key}`);
+  // Opening the link marks it delivered (more than 4 working days since posting).
+  await expect(other.locator('[data-testid="track-status"]')).toHaveText('බාර දුන්නා');
+  expect((await db.doc(`orders/${orderId}`).get()).get('status')).toBe('delivered');
+  const auto = await db.collection(`orders/${orderId}/audit`).where('to', '==', 'delivered').get();
+  expect(auto.docs[0].get('meta')).toEqual({ auto: true });
+
+  // Report "not received".
+  await other.click('[data-testid="nr-open"]');
+  await other.click('[data-testid="nr-send"]');
+  await expect(other.locator('.field-error')).toBeVisible(); // too short
+  await other.fill('#nr-comment', 'Still waiting, nothing at the post office');
+  await other.click('[data-testid="nr-send"]');
+  await expect(other.locator('[data-testid="nr-sent"]')).toBeVisible();
+  const o = (await db.doc(`orders/${orderId}`).get()).data()!;
+  expect(o.notReceived.open).toBe(true);
+  expect(o.notReceived.comment).toBe('Still waiting, nothing at the post office');
+  const log = await db.collection(`orders/${orderId}/audit`).where('type', '==', 'not_received').get();
+  expect(log.docs[0].get('note')).toBe('Still waiting, nothing at the post office');
+  // Reopening the link shows it was already reported.
+  await other.reload();
+  await expect(other.locator('[data-testid="nr-reported"]')).toBeVisible();
+  await ctx.close();
+
+  // Without the private key (phone digits only) there is no report button.
+  const p2 = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await p2.goto('track/');
+  await p2.fill('#t-order', orderId);
+  await p2.fill('#t-last4', CUSTOMER.mobile.slice(-4));
+  await p2.click('[data-track-submit]');
+  await expect(p2.locator('[data-testid="track-status"]')).toBeVisible();
+  await expect(p2.locator('[data-testid="nr-open"]')).toHaveCount(0);
+  await expect(p2.locator('[data-testid="nr-reported"]')).toHaveCount(0);
+  await p2.close();
+
+  // The team is emailed, and the admin sees the order in red with the message.
+  await waitFor(async () =>
+    (await outbox((d) => d.meta?.event === 'not_received' && d.meta?.orderId === orderId)).length
+      ? true
+      : null,
+  );
+  await makeUser('admin@example.com', true);
+  const admin = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await adminLogin(admin);
+  await admin.goto(`admin/#/orders`);
+  await expect(admin.locator(`[data-order-row="${orderId}"]`)).toHaveAttribute('data-not-received', 'true');
+  await admin.click(`[data-order-row="${orderId}"] a`);
+  await expect(admin.locator('[data-testid="not-received-alert"]')).toContainText(
+    'nothing at the post office',
+  );
+  await expect(admin.locator('[data-audit-type="not_received"]')).toContainText('nothing at the post office');
+  await admin.fill('[data-testid="not-received-alert"] textarea', 'Re-posted');
+  await admin.click('[data-testid="nr-resolve"]');
+  await expect(admin.locator('[data-testid="not-received-alert"]')).toHaveCount(0);
+  await expect(admin.locator('[data-audit-type="not_received_resolved"]')).toContainText('Re-posted');
+  await admin.goto(`admin/#/orders`);
+  await expect(admin.locator(`[data-order-row="${orderId}"]`)).not.toHaveAttribute(
+    'data-not-received',
+    'true',
+  );
+  await admin.close();
 });

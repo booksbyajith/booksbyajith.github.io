@@ -97,6 +97,7 @@ export default function StaffApp({ dicts, siteUrl, senderName }: Props) {
 
   const load = async () => {
     try {
+      await call('sweepDeliveries', {}).catch(() => undefined);
       const r = await call<Record<string, never>, { orders: StaffOrder[] }>('staffOrders', {});
       setOrders(r.orders);
     } catch {

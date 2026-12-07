@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Dict, I18nKey } from '../../i18n/si';
 import { Books } from './Books';
 import { Dashboard } from './Dashboard';
+import { call } from '../../lib/firebase';
 import { adminFirebase } from './fb';
 import { Maintenance } from './Maintenance';
 import { OrderDetail } from './OrderDetail';
@@ -54,6 +55,10 @@ export default function AdminApp({ dicts, base, siteUrl }: Props) {
     }
   });
   const [state, setState] = useState<AuthState>('loading');
+  // Posted orders past their working days become "delivered" (checked when an admin opens the page).
+  useEffect(() => {
+    if (state === 'admin') void call('sweepDeliveries', {}).catch(() => undefined);
+  }, [state]);
   const [user, setUser] = useState<User | null>(null);
   const [EmuSignIn, setEmuSignIn] = useState<ComponentType | null>(null);
   const route = useHashRoute();

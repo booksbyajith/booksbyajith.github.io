@@ -16,31 +16,70 @@ const FONTS = join(dirname(fileURLToPath(import.meta.url)), '../../assets/fonts'
 const font = (f: string) => join(FONTS, f);
 const F = {
   latin: [font('noto-sans-sinhala-latin-400-normal.woff'), font('noto-sans-sinhala-latin-700-normal.woff')],
-  sinhala: [font('noto-sans-sinhala-sinhala-400-normal.woff'), font('noto-sans-sinhala-sinhala-700-normal.woff')],
+  sinhala: [
+    font('noto-sans-sinhala-sinhala-400-normal.woff'),
+    font('noto-sans-sinhala-sinhala-700-normal.woff'),
+  ],
   tamil: [font('noto-sans-tamil-tamil-400-normal.woff'), font('noto-sans-tamil-tamil-700-normal.woff')],
 };
 
 const L: Record<Lang, Record<string, string>> = {
   si: {
-    title: 'ඇණවුම් රිසිට්පත', seller: 'විකුණුම්කරු', deliverTo: 'බෙදාහැරිය යුත්තේ', orderId: 'ඇණවුම් අංකය',
-    date: 'දිනය', items: 'පොත්', qty: 'ප්‍රමාණය', total: 'මුළු මුදල', subtotal: 'පොත්', bundle: 'පැකේජ වට්ටම',
-    signed: 'අත්සන් කළ පිටපත්', delivery: 'බෙදාහැරීම', later: 'පසුව දන්වනු ලැබේ', paid: 'ගෙවීම තහවුරුයි',
-    track: 'ඔබගේ ඇණවුම පරීක්ෂා කරන්න', thanks: 'ඉතිහාස පර්යේෂණයට සහාය දීම ගැන ස්තුතියි.',
+    title: 'ඇණවුම් රිසිට්පත',
+    seller: 'විකුණුම්කරු',
+    deliverTo: 'බෙදාහැරිය යුත්තේ',
+    orderId: 'ඇණවුම් අංකය',
+    date: 'දිනය',
+    items: 'පොත්',
+    qty: 'ප්‍රමාණය',
+    total: 'මුළු මුදල',
+    subtotal: 'පොත්',
+    bundle: 'පැකේජ වට්ටම',
+    signed: 'අත්සන් කළ පිටපත්',
+    delivery: 'බෙදාහැරීම',
+    later: 'පසුව දන්වනු ලැබේ',
+    paid: 'ගෙවීම තහවුරුයි',
+    track: 'ඔබගේ ඇණවුම පරීක්ෂා කරන්න',
+    thanks: 'ඉතිහාස පර්යේෂණයට සහාය දීම ගැන ස්තුතියි.',
     site: 'වෛද්‍ය අජිත් අමරසිංහ',
   },
   en: {
-    title: 'Order receipt', seller: 'Sold by', deliverTo: 'Deliver to', orderId: 'Order number', date: 'Date',
-    items: 'Books', qty: 'Qty', total: 'Total', subtotal: 'Books', bundle: 'Bundle discount',
-    signed: 'Signed copies', delivery: 'Delivery', later: 'To be confirmed', paid: 'PAID',
-    track: 'Track your order', thanks: 'Thank you for supporting historical research.',
+    title: 'Order receipt',
+    seller: 'Sold by',
+    deliverTo: 'Deliver to',
+    orderId: 'Order number',
+    date: 'Date',
+    items: 'Books',
+    qty: 'Qty',
+    total: 'Total',
+    subtotal: 'Books',
+    bundle: 'Bundle discount',
+    signed: 'Signed copies',
+    delivery: 'Delivery',
+    later: 'To be confirmed',
+    paid: 'PAID',
+    track: 'Track your order',
+    thanks: 'Thank you for supporting historical research.',
     site: 'Dr. Ajith Amarasinghe',
   },
   ta: {
-    title: 'ஆர்டர் ரசீது', seller: 'விற்பனையாளர்', deliverTo: 'அனுப்ப வேண்டிய முகவரி', orderId: 'ஆர்டர் எண்',
-    date: 'திகதி', items: 'புத்தகங்கள்', qty: 'அளவு', total: 'மொத்தம்', subtotal: 'புத்தகங்கள்',
-    bundle: 'தொகுப்புத் தள்ளுபடி', signed: 'கையொப்பமிட்ட பிரதிகள்', delivery: 'விநியோகம்',
-    later: 'பின்னர் அறிவிக்கப்படும்', paid: 'கட்டணம் உறுதி', track: 'உங்கள் ஆர்டரைக் கண்காணிக்கவும்',
-    thanks: 'வரலாற்று ஆய்வுக்கு ஆதரவளித்தமைக்கு நன்றி.', site: 'வைத்தியர் அஜித் அமரசிங்க',
+    title: 'ஆர்டர் ரசீது',
+    seller: 'விற்பனையாளர்',
+    deliverTo: 'அனுப்ப வேண்டிய முகவரி',
+    orderId: 'ஆர்டர் எண்',
+    date: 'திகதி',
+    items: 'புத்தகங்கள்',
+    qty: 'அளவு',
+    total: 'மொத்தம்',
+    subtotal: 'புத்தகங்கள்',
+    bundle: 'தொகுப்புத் தள்ளுபடி',
+    signed: 'கையொப்பமிட்ட பிரதிகள்',
+    delivery: 'விநியோகம்',
+    later: 'பின்னர் அறிவிக்கப்படும்',
+    paid: 'கட்டணம் உறுதி',
+    track: 'உங்கள் ஆர்டரைக் கண்காணிக்கவும்',
+    thanks: 'வரலாற்று ஆய்வுக்கு ஆதரவளித்தமைக்கு நன்றி.',
+    site: 'வைத்தியர் அஜித் அமரசிங்க',
   },
 };
 
@@ -96,12 +135,18 @@ export async function buildReceiptPdf(order: OrderDoc, trackUrl: string): Promis
   const layers: { input: Buffer; left: number; top: number }[] = [];
   const put = async (s: string, left: number, top: number, o: Parameters<typeof text>[1]) => {
     const r = await text(s, o);
-    layers.push({ input: r.data, left: Math.round(o.align === 'right' ? left - r.width : left), top: Math.round(top) });
+    layers.push({
+      input: r.data,
+      left: Math.round(o.align === 'right' ? left - r.width : left),
+      top: Math.round(top),
+    });
     return r.height;
   };
   const rule = (top: number, h = 2, color = '#e6dccb') =>
     layers.push({
-      input: Buffer.from(`<svg width="${W - 2 * M}" height="${h}"><rect width="100%" height="100%" fill="${color}"/></svg>`),
+      input: Buffer.from(
+        `<svg width="${W - 2 * M}" height="${h}"><rect width="100%" height="100%" fill="${color}"/></svg>`,
+      ),
       left: M,
       top: Math.round(top),
     });
@@ -117,7 +162,13 @@ export async function buildReceiptPdf(order: OrderDoc, trackUrl: string): Promis
   y += 30;
 
   // Paid stamp
-  const paidH = await put(`✓ ${t.paid}`, W - M, y, { size: 30, bold: true, color: '#1f7a3a', align: 'right', width: 520 });
+  const paidH = await put(`✓ ${t.paid}`, W - M, y, {
+    size: 30,
+    bold: true,
+    color: '#1f7a3a',
+    align: 'right',
+    width: 520,
+  });
 
   // Deliver to
   const a = order.address;
@@ -156,8 +207,12 @@ export async function buildReceiptPdf(order: OrderDoc, trackUrl: string): Promis
   const overseas = a.districtId === 'overseas';
   const rows: [string, string][] = [
     [t.subtotal, formatLKR(tot.subtotalLKR)],
-    ...(tot.bundleDiscountLKR > 0 ? [[t.bundle, `−${formatLKR(tot.bundleDiscountLKR)}`] as [string, string]] : []),
-    ...(tot.signedSurchargeLKR > 0 ? [[t.signed, formatLKR(tot.signedSurchargeLKR)] as [string, string]] : []),
+    ...(tot.bundleDiscountLKR > 0
+      ? [[t.bundle, `−${formatLKR(tot.bundleDiscountLKR)}`] as [string, string]]
+      : []),
+    ...(tot.signedSurchargeLKR > 0
+      ? [[t.signed, formatLKR(tot.signedSurchargeLKR)] as [string, string]]
+      : []),
     [t.delivery, overseas ? t.later : formatLKR(tot.deliveryFeeLKR)],
   ];
   for (const [k, v] of rows) {
@@ -184,7 +239,12 @@ export async function buildReceiptPdf(order: OrderDoc, trackUrl: string): Promis
 }
 
 /** A one-page A4 PDF holding a JPEG, with the tracking link clickable. */
-function jpegToPdf(jpg: Buffer, w: number, h: number, link: { url: string; top: number; height: number }): Buffer {
+function jpegToPdf(
+  jpg: Buffer,
+  w: number,
+  h: number,
+  link: { url: string; top: number; height: number },
+): Buffer {
   const pw = 595.28;
   const ph = 841.89;
   const k = pw / w;
@@ -209,7 +269,11 @@ function jpegToPdf(jpg: Buffer, w: number, h: number, link: { url: string; top: 
   const offsets: number[] = [];
   let pos = parts[0].length;
   objs.forEach((o, i) => {
-    const body = Buffer.concat([Buffer.from(`${i + 1} 0 obj\n`), Buffer.isBuffer(o) ? o : Buffer.from(o), Buffer.from('\nendobj\n')]);
+    const body = Buffer.concat([
+      Buffer.from(`${i + 1} 0 obj\n`),
+      Buffer.isBuffer(o) ? o : Buffer.from(o),
+      Buffer.from('\nendobj\n'),
+    ]);
     offsets.push(pos);
     parts.push(body);
     pos += body.length;

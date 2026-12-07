@@ -37,7 +37,7 @@ describe('email templates', () => {
     const o = testOrder({
       lang: 'en',
       social,
-      dispatch: { courier: 'Demo Courier', trackingNo: null, trackingUrl: null, dispatchedAt: null },
+      dispatch: { courier: 'Demo Courier', trackingNo: '', trackingUrl: null, dispatchedAt: null },
     });
     const v = customerVerified(o, site);
     // Right after the first paragraph, before the order table.

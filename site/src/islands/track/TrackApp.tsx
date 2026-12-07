@@ -18,6 +18,8 @@ interface TrackResult {
   courier: string | null;
   trackingNo: string | null;
   trackingUrl: string | null;
+  canReportNotReceived?: boolean;
+  notReceivedAt?: number | null;
 }
 
 interface Props {
@@ -33,6 +35,85 @@ const FLOW: OrderStatus[] = [
   'dispatched',
   'delivered',
 ];
+
+/** "Haven't received your book?": only on a private tracking link, once the book has been posted. */
+function NotReceived({
+  t,
+  lang,
+  orderId,
+  trackKey,
+  reportedAt,
+}: {
+  t: ReturnType<typeof makeT>;
+  lang: Lang;
+  orderId: string;
+  trackKey: string;
+  reportedAt: number | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<I18nKey | null>(null);
+  const [sent, setSent] = useState(false);
+  if (sent)
+    return (
+      <p class="card mt-4 p-4" role="status" data-testid="nr-sent">
+        {t('track.nr.sent')}
+      </p>
+    );
+  if (reportedAt)
+    return (
+      <p class="card mt-4 p-4" data-testid="nr-reported">
+        {t('track.nr.reported', { date: formatDate(lang, reportedAt) })}
+      </p>
+    );
+  const send = async (e: Event) => {
+    e.preventDefault();
+    if (comment.trim().length < 3) return setMsg('track.nr.short');
+    setBusy(true);
+    setMsg(null);
+    try {
+      await call('reportNotReceived', { orderId, key: trackKey, comment: comment.trim() });
+      setSent(true);
+    } catch {
+      setMsg('track.nr.error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="card mt-4 p-4" data-testid="not-received">
+      {!open ? (
+        <button type="button" class="btn-secondary" onClick={() => setOpen(true)} data-testid="nr-open">
+          {t('track.nr.ask')}
+        </button>
+      ) : (
+        <form onSubmit={send} noValidate>
+          <h2 class="font-sans text-lg font-semibold">{t('track.nr.ask')}</h2>
+          <p class="mt-1 text-ink-soft">{t('track.nr.help')}</p>
+          <label class="field-label mt-3" for="nr-comment">
+            {t('track.nr.label')}
+          </label>
+          <textarea
+            id="nr-comment"
+            class="field-input min-h-24"
+            maxLength={1000}
+            value={comment}
+            onInput={(e) => setComment((e.currentTarget as HTMLTextAreaElement).value)}
+          />
+          <button class="btn-primary mt-3" type="submit" disabled={busy} data-testid="nr-send">
+            {busy ? '…' : t('track.nr.send')}
+          </button>
+          {msg && (
+            <p class="field-error" role="alert">
+              {t(msg)}
+            </p>
+          )}
+        </form>
+      )}
+    </div>
+  );
+}
 
 function TrackLoading({ label }: { label: string }) {
   return (
@@ -50,6 +131,7 @@ export default function TrackApp({ lang, dict }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<I18nKey | null>(null);
   const [result, setResult] = useState<TrackResult | null>(null);
+  const [usedKey, setUsedKey] = useState<string | null>(null);
   // Opened from a link we sent (it carries the order's private key): no form to fill in.
   const [direct, setDirect] = useState(
     () => typeof location !== 'undefined' && /\/[0-9a-f]{32}$/i.test(decodeURIComponent(location.hash)),
@@ -75,6 +157,7 @@ export default function TrackApp({ lang, dict }: Props) {
     setBusy(true);
     setError(null);
     setResult(null);
+    setUsedKey(key ?? null);
     try {
       setResult(
         await call<unknown, TrackResult>(
@@ -242,6 +325,15 @@ export default function TrackApp({ lang, dict }: Props) {
               </p>
             )}
           </section>
+        )}
+        {result?.canReportNotReceived && usedKey && (
+          <NotReceived
+            t={t}
+            lang={lang}
+            orderId={result.orderId}
+            trackKey={usedKey}
+            reportedAt={result.notReceivedAt ?? null}
+          />
         )}
       </div>
       <aside class={direct && mine.length === 0 ? 'hidden' : ''}>

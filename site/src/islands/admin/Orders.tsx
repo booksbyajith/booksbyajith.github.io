@@ -217,7 +217,11 @@ export function Orders() {
       ) : (
         <ul class="space-y-2" data-testid="order-list">
           {rows.map((r) => (
-            <li class="card flex items-start gap-3 p-3" data-order-row={r.id}>
+            <li
+              class={`card flex items-start gap-3 p-3 ${r.notReceived?.open ? 'border-2 !border-danger bg-warn-bg' : ''}`}
+              data-order-row={r.id}
+              data-not-received={r.notReceived?.open ? 'true' : undefined}
+            >
               <input
                 type="checkbox"
                 class="mt-1 h-5 w-5 accent-maroon"
@@ -228,8 +232,13 @@ export function Orders() {
               <a href={`#/orders/${r.id}`} class="flex-1 text-ink no-underline">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="font-mono font-semibold">{r.id}</span>
-                  <span class="badge bg-paper-dark" data-row-status={r.status}>
-                    {t(`status.${r.status}` as I18nKey)}
+                  <span class="flex flex-wrap gap-2">
+                    {r.notReceived?.open && (
+                      <span class="badge bg-danger text-white">{t('admin.orders.notReceived')}</span>
+                    )}
+                    <span class="badge bg-paper-dark" data-row-status={r.status}>
+                      {t(`status.${r.status}` as I18nKey)}
+                    </span>
                   </span>
                 </div>
                 <div class="mt-1 flex flex-wrap justify-between gap-2 text-sm">

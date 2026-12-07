@@ -176,11 +176,14 @@ export interface OrderDoc {
   statusHistory: { status: OrderStatus; at: Ts }[];
   dispatch: { courier: string; trackingNo: string; trackingUrl: string | null; dispatchedAt: Ts } | null;
   rejection: { reason: string; at: Ts } | null;
+  /** The customer said the book has not arrived (from their tracking link). Open until an admin resolves it. */
+  notReceived?: { open: boolean; comment: string; at: Ts; count: number } | null;
   stockReserved: boolean;
   search: string[];
 }
 
-export type AuditType = 'status' | 'note' | 'slip_view' | 'anonymise' | 'address';
+export type AuditType =
+  'status' | 'note' | 'slip_view' | 'anonymise' | 'address' | 'not_received' | 'not_received_resolved';
 
 export interface AuditEvent {
   type: AuditType;

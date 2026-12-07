@@ -38,6 +38,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [waUrl, setWaUrl] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [resolveNote, setResolveNote] = useState('');
   const [trackKey, setTrackKey] = useState<string | null>(null);
   useEffect(() => {
     // The private tracking-link key for this order (WhatsApp messages open the order directly).
@@ -201,6 +202,15 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     setSlip({ url, type: r.contentType });
   };
 
+  const resolveNotReceived = async () => {
+    await call('addOrderNote', {
+      orderId,
+      note: resolveNote.trim() || t('admin.order.nr.resolved'),
+      resolveNotReceived: true,
+    });
+    setResolveNote('');
+  };
+
   const addNote = async () => {
     if (!note.trim()) return;
     await call('addOrderNote', { orderId, note: note.trim() });
@@ -226,6 +236,33 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         {order.anonymisedAt && <span class="badge bg-paper-dark">{t('admin.order.anonymised')}</span>}
       </div>
       <p class="text-sm text-ink-soft">{fmtDate(lang, ms(order.createdAt as Ts))}</p>
+
+      {order.notReceived?.open && (
+        <div
+          class="card mt-4 border-2 !border-danger bg-warn-bg p-4"
+          role="alert"
+          data-testid="not-received-alert"
+        >
+          <p class="font-semibold text-danger">{t('admin.order.nr.title')}</p>
+          <p class="text-sm text-ink-soft">{fmtDate(lang, ms(order.notReceived.at as Ts))}</p>
+          <p class="mt-2 whitespace-pre-line">“{order.notReceived.comment}”</p>
+          <textarea
+            class="field-input mt-3 min-h-16"
+            placeholder={t('admin.order.nr.resolveNote')}
+            aria-label={t('admin.order.nr.resolveNote')}
+            value={resolveNote}
+            onInput={(e) => setResolveNote((e.currentTarget as HTMLTextAreaElement).value)}
+          />
+          <button
+            type="button"
+            class="btn-primary mt-2"
+            onClick={resolveNotReceived}
+            data-testid="nr-resolve"
+          >
+            {t('admin.order.nr.resolve')}
+          </button>
+        </div>
+      )}
 
       <Section title={t('admin.action.confirm')} id="actions">
         <div class="flex flex-wrap gap-2">
@@ -570,9 +607,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       <Section title={t('admin.order.audit')}>
         <ul class="space-y-2 text-sm" data-testid="audit-log">
           {audit.map((e) => (
-            <li class="border-b border-line pb-1">
+            <li
+              class={`border-b border-line pb-1 ${e.type === 'not_received' ? 'font-semibold text-danger' : ''}`}
+              data-audit-type={e.type}
+            >
               <span class="text-ink-soft">{fmtDate(lang, ms(e.at as Ts))}</span> · <strong>{e.type}</strong>
-              {e.from || e.to ? ` ${e.from ?? '∅'} → ${e.to}` : ''} · {e.by?.email ?? 'customer'}
+              {e.from || e.to ? ` ${e.from ?? '∅'} → ${e.to}` : ''} ·{' '}
+              {e.by?.email ?? (e.meta?.auto ? t('admin.order.audit.system') : 'customer')}
               {e.note && <span class="block">{e.note}</span>}
               {e.meta && (
                 <span class="block text-ink-soft">

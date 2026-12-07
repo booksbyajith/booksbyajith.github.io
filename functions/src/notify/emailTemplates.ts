@@ -324,6 +324,35 @@ export function teamEnquiry(e: EnquiryForEmail, siteUrl: string): EmailContent {
   };
 }
 
+/** The customer says the book has not arrived. */
+export function teamNotReceived(order: OrderDoc, comment: string, siteUrl: string): EmailContent {
+  const adminUrl = `${siteUrl.replace(/\/+$/, '')}/admin/#/orders/${order.orderId}`;
+  const rows: [string, string][] = [
+    ['Order', `<strong>${esc(order.orderId)}</strong>`],
+    ['Customer', esc(order.customer.name)],
+    ['Mobile', esc(order.customer.mobile)],
+    ['Courier', esc(order.dispatch?.courier ?? '—')],
+    ['Tracking number', esc(order.dispatch?.trackingNo || '—')],
+    ['Customer’s message', esc(comment)],
+  ];
+  return {
+    subject: `Not received: ${order.orderId}`,
+    html: layout(
+      'en',
+      `Book not received — ${order.orderId}`,
+      `<p>The customer reported that the book has not arrived.</p>${table(rows)}${button(adminUrl, 'Open in admin')}`,
+      'Internal notification.',
+    ),
+    text: [
+      `Book not received: ${order.orderId}`,
+      `Customer: ${order.customer.name}, ${order.customer.mobile}`,
+      `Courier: ${order.dispatch?.courier ?? '-'} ${order.dispatch?.trackingNo ?? ''}`,
+      `Message: ${comment}`,
+      adminUrl,
+    ].join('\n'),
+  };
+}
+
 export function backInStock(title: L10n, slug: string, lang: Lang, siteUrl: string): EmailContent {
   const t = T[lang];
   const url = buildOrderUrl(siteUrl, lang, slug);

@@ -184,7 +184,18 @@ export const updateOrderStatusSchema = z.object({
 });
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 
-export const addOrderNoteSchema = z.object({ orderId: orderIdSchema, note: text(1, 1000) });
+export const addOrderNoteSchema = z.object({
+  orderId: orderIdSchema,
+  note: text(1, 1000),
+  /** Also close the customer's "not received" report. */
+  resolveNotReceived: z.boolean().optional(),
+});
+/** A customer says the book has not arrived. Only from their private tracking link. */
+export const reportNotReceivedSchema = z.object({
+  orderId: orderIdSchema,
+  key: z.string().regex(/^[0-9a-f]{32}$/),
+  comment: text(3, 1000),
+});
 export const getSlipUrlSchema = z.object({ orderId: orderIdSchema });
 /** Correcting a delivery address (the district stays the same: it decides the delivery fee). */
 export const updateOrderAddressSchema = z.object({
