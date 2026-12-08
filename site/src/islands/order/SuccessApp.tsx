@@ -177,17 +177,16 @@ export default function SuccessApp({ lang, dict, trackHref, trackAbsUrl }: Props
       </div>
 
       {receipt ? (
-        <section class="card p-5">
-          <Receipt
-            ref={node}
-            lang={lang}
-            r={receipt}
-            qr={qr}
-            qrUrl={`${trackAbsUrl}#${trackFrag(orderId ?? '')}`}
-            t={t}
-            siteName={t('site.name')}
-          />
-        </section>
+        // Drawn off-screen: it is only the source for the receipt image and PDF downloads.
+        <Receipt
+          ref={node}
+          lang={lang}
+          r={receipt}
+          qr={qr}
+          qrUrl={`${trackAbsUrl}#${trackFrag(orderId ?? '')}`}
+          t={t}
+          siteName={t('site.name')}
+        />
       ) : (
         <p class="text-ink-soft">{t('success.noReceipt')}</p>
       )}
