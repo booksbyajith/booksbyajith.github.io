@@ -311,10 +311,14 @@ export default function TrackApp({ lang, dict }: Props) {
               <dl class="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
                 <dt class="font-semibold">{t('track.courier')}</dt>
                 <dd data-testid="track-courier">{result.courier}</dd>
-                <dt class="font-semibold">{t('track.trackingNo')}</dt>
-                <dd class="font-mono" data-testid="track-number">
-                  {result.trackingNo}
-                </dd>
+                {result.trackingNo && (
+                  <>
+                    <dt class="font-semibold">{t('track.trackingNo')}</dt>
+                    <dd class="font-mono" data-testid="track-number">
+                      {result.trackingNo}
+                    </dd>
+                  </>
+                )}
               </dl>
             )}
             {result.trackingUrl && (

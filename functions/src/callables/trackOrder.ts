@@ -57,7 +57,8 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
     courier: current.dispatch?.courier ?? null,
     trackingNo: current.dispatch?.trackingNo || null,
     trackingUrl: current.dispatch?.trackingUrl ?? null,
-    canReportNotReceived: viaKey && (current.status === 'dispatched' || current.status === 'delivered'),
+    // Only once it counts as delivered (4 working days after posting).
+    canReportNotReceived: viaKey && current.status === 'delivered',
     notReceivedAt: viaKey && open ? toMillis(open.at) : null,
   };
 }

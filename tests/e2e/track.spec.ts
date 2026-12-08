@@ -125,6 +125,20 @@ test('posted orders become delivered after 4 working days; the customer can repo
   const orderId = await placeOrder(page);
   const link = (await page.locator(`a[href*="track/#${orderId}/"]`).first().getAttribute('href'))!;
   const key = link.split(`#${orderId}/`)[1];
+  // Just posted: still "Posted", and no "not received" button yet.
+  const now = Timestamp.now();
+  await db.doc(`orders/${orderId}`).update({
+    status: 'dispatched',
+    dispatch: { courier: 'Sri Lanka Post', trackingNo: '', trackingUrl: null, dispatchedAt: now },
+    statusHistory: FieldValue.arrayUnion({ status: 'dispatched', at: now }),
+  });
+  const early = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await early.goto(`track/#${orderId}/${key}`);
+  await expect(early.locator('[data-testid="track-status"]')).toHaveText('තැපැල් කළා');
+  await expect(early.locator('[data-testid="nr-open"]')).toHaveCount(0);
+  await expect(early.locator('[data-testid="track-number"]')).toHaveCount(0);
+  await early.close();
+
   // Posted 10 days ago.
   const posted = Timestamp.fromMillis(Date.now() - 10 * 86_400_000);
   await db.doc(`orders/${orderId}`).update({

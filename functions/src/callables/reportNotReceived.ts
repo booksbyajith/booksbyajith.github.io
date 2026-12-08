@@ -14,7 +14,7 @@ import { channelsFor, firestoreLedger, runtimeSettings } from '../notify/runtime
 
 /**
  * "I haven't received my book": only with the order's private tracking key, only once the
- * order has been posted, and rate-limited. Flags the order for the team and logs the comment.
+ * order counts as delivered, and rate-limited. Flags the order for the team and logs the comment.
  */
 export async function handleReportNotReceived(request: CallableRequest<unknown>) {
   requireAppCheck(request);
@@ -27,8 +27,7 @@ export async function handleReportNotReceived(request: CallableRequest<unknown>)
   const order = await db().runTransaction(async (tx) => {
     const order = (await tx.get(ref)).data() as OrderDoc | undefined;
     if (!order) fail('not-found', 'NOT_FOUND');
-    if (order.status !== 'dispatched' && order.status !== 'delivered')
-      fail('failed-precondition', 'INVALID_TRANSITION');
+    if (order.status !== 'delivered') fail('failed-precondition', 'INVALID_TRANSITION');
     const now = Timestamp.now();
     tx.update(ref, {
       notReceived: {
