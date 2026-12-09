@@ -186,7 +186,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
       await call('updateOrderStatus', { orderId, to: 'packed', revert: true });
     } catch (e) {
       const ce = callError(e);
-      setErr(ce.code === 'INVALID_TRANSITION' ? t('admin.error.transition') : `${ce.status} ${ce.code ?? ''}`);
+      setErr(
+        ce.code === 'INVALID_TRANSITION' ? t('admin.error.transition') : `${ce.status} ${ce.code ?? ''}`,
+      );
     } finally {
       setBusy(false);
     }

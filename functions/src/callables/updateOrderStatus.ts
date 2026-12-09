@@ -1,7 +1,14 @@
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { ADMIN_CALLABLE, HASH_SALT, corsOrigins } from '../options.js';
 import { updateOrderStatusSchema } from '../shared/schemas.js';
-import { canRevert, canTransition, isClosing, releasesStock, requiredFields, reservesStock } from '../shared/status.js';
+import {
+  canRevert,
+  canTransition,
+  isClosing,
+  releasesStock,
+  requiredFields,
+  reservesStock,
+} from '../shared/status.js';
 import { buildCourierTrackingUrl } from '../shared/templates.js';
 import type { AuditEvent, BookDoc, OrderDoc, OrderStatus } from '../shared/types.js';
 import { FieldValue, Timestamp, db } from '../lib/admin.js';

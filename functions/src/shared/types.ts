@@ -183,7 +183,14 @@ export interface OrderDoc {
 }
 
 export type AuditType =
-  'status' | 'note' | 'slip_view' | 'anonymise' | 'address' | 'not_received' | 'not_received_resolved' | 'status_revert';
+  | 'status'
+  | 'note'
+  | 'slip_view'
+  | 'anonymise'
+  | 'address'
+  | 'not_received'
+  | 'not_received_resolved'
+  | 'status_revert';
 
 export interface AuditEvent {
   type: AuditType;
