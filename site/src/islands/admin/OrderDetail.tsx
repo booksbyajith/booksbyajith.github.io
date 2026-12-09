@@ -33,6 +33,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [courier, setCourier] = useState('');
   const [courierOther, setCourierOther] = useState('');
   const [trackingNo, setTrackingNo] = useState('');
+  const [notifyAgain, setNotifyAgain] = useState(false);
+  const postedBefore = !!order?.postedBefore || audit.some((e) => e.type === 'status_revert');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -134,7 +136,9 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const act = async (to: OrderStatus) => {
     const need = requiredFields(to);
     const c = courier === '__other' ? courierOther.trim() : courier;
-    const data: Record<string, string> = { orderId, to };
+    const data: Record<string, string | boolean> = { orderId, to };
+    const silent = to === 'dispatched' && postedBefore && !notifyAgain;
+    if (to === 'dispatched' && notifyAgain) data.notifyCustomer = true;
     if (need.includes('courier') || to === 'dispatched') {
       if (!c) return setErr(t('admin.error.missing'));
       data.courier = c;
@@ -145,10 +149,13 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     setErr(null);
     setWaUrl(null);
     // Open the WhatsApp tab synchronously (inside the click) so pop-up blockers allow it.
-    const win = templateKeyFor(to) ? window.open('', '_blank') : null;
+    const win = templateKeyFor(to) && !silent ? window.open('', '_blank') : null;
     setBusy(true);
     try {
-      const r = await call<Record<string, string>, { waUrl: string | null }>('updateOrderStatus', data);
+      const r = await call<Record<string, string | boolean>, { waUrl: string | null }>(
+        'updateOrderStatus',
+        data,
+      );
       setWaUrl(r.waUrl);
       if (win && r.waUrl) win.location.href = r.waUrl;
       else win?.close();
@@ -349,6 +356,17 @@ export function OrderDetail({ orderId }: { orderId: string }) {
                 onInput={(e) => setTrackingNo((e.currentTarget as HTMLInputElement).value)}
               />
             </div>
+            {postedBefore && (
+              <label class="flex items-start gap-2 text-sm md:col-span-3" data-testid="notify-again">
+                <input
+                  type="checkbox"
+                  class="mt-1"
+                  checked={notifyAgain}
+                  onChange={(e) => setNotifyAgain((e.currentTarget as HTMLInputElement).checked)}
+                />
+                <span>{t('admin.action.notifyAgain')}</span>
+              </label>
+            )}
             <div class="flex items-end">
               <button
                 type="button"

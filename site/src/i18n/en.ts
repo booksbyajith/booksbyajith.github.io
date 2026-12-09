@@ -507,6 +507,8 @@ export const en: Dict = {
   'admin.action.unpost': 'Undo posting (not posted yet)',
   'admin.action.unpostConfirm':
     'Move this order back to Packed? Use this if the book has not been posted yet. The posting details are cleared and the customer is not messaged.',
+  'admin.action.notifyAgain':
+    'This order was marked posted before, so the customer already has the “posted” message. Tick to message them again (otherwise nothing is sent).',
   'admin.action.reopen': 'Reopen',
   'admin.action.sendWhatsapp': 'Send WhatsApp message',
   'admin.action.resend': 'Message again',

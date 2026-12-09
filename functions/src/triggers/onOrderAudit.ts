@@ -16,6 +16,8 @@ export const onOrderAudit = onDocumentCreated(
   async (event) => {
     const audit = event.data?.data() as AuditEvent | undefined;
     if (!audit || audit.type !== 'status' || !audit.to) return;
+    // Posted again after "undo posting": no second "posted" message.
+    if (audit.meta?.silent) return;
     const { orderId, eventId } = event.params;
     const order = (await db().collection('orders').doc(orderId).get()).data() as OrderDoc | undefined;
     if (!order) return;

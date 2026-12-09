@@ -183,6 +183,8 @@ export const updateOrderStatusSchema = z.object({
   reason: optText(300),
   /** Undo a mistaken "posted" (see REVERTS). */
   revert: z.boolean().optional(),
+  /** Posting an order again after "undo posting": email the customer anyway. */
+  notifyCustomer: z.boolean().optional(),
 });
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 

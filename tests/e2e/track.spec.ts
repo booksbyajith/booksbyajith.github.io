@@ -222,6 +222,24 @@ test('posted orders become delivered after 4 working days; the customer can repo
   expect(back.closedAt).toBeNull();
   expect(back.statusHistory.map((h: { status: string }) => h.status)).not.toContain('delivered');
   expect(back.statusHistory.map((h: { status: string }) => h.status)).not.toContain('dispatched');
+
+  // Posting it for real now sends no second "posted" message (unless ticked).
+  const sentBefore = (await outbox((d) => d.meta?.orderId === orderId && d.meta?.event === 'dispatched'))
+    .length;
+  await admin.click('[data-action-to="dispatched"]');
+  await expect(admin.locator('[data-testid="notify-again"] input')).not.toBeChecked();
+  await admin.selectOption('#d-courier', 'Demo Courier');
+  await admin.click('[data-confirm-action]');
+  await expect(admin.locator('[data-testid="unpost"]')).toBeVisible();
+  const repost = await db.collection(`orders/${orderId}/audit`).where('to', '==', 'dispatched').get();
+  expect(repost.docs.some((d) => d.get('meta')?.silent === true)).toBe(true);
+  await admin.waitForTimeout(4000);
+  expect((await outbox((d) => d.meta?.orderId === orderId && d.meta?.event === 'dispatched')).length).toBe(
+    sentBefore,
+  );
+  // Undo again so the tracking page shows packed below.
+  await admin.click('[data-testid="unpost"]');
+  await expect(admin.locator('[data-testid="unpost"]')).toHaveCount(0);
   await admin.close();
   const again = await browser.newPage({ baseURL: test.info().project.use.baseURL });
   await again.goto(`track/#${orderId}/${key}`);

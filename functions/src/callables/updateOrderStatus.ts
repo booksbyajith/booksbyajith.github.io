@@ -37,6 +37,7 @@ export async function handleUpdateOrderStatus(
   if (missing.length) fail('invalid-argument', 'MISSING_FIELDS', { fields: missing });
   const pub = await getPublicConfig();
 
+  let silent = false;
   const order = await db().runTransaction(async (tx) => {
     const ref = db().collection('orders').doc(input.orderId);
     const snap = await tx.get(ref);
@@ -44,6 +45,12 @@ export async function handleUpdateOrderStatus(
     const order = snap.data() as OrderDoc;
     const from = order.status;
     if (!canTransition(from, input.to)) fail('failed-precondition', 'INVALID_TRANSITION');
+    // Posted again after "undo posting" (the flag, or the log for orders undone before the flag existed).
+    const repost =
+      input.to === 'dispatched' &&
+      (!!order.postedBefore ||
+        !(await tx.get(ref.collection('audit').where('type', '==', 'status_revert').limit(1))).empty);
+    silent = repost && !input.notifyCustomer;
 
     const stockLines = order.items.filter((i) => !i.preorder);
     const bookRefs = stockLines.map((i) => db().collection('books').doc(i.slug));
@@ -86,6 +93,8 @@ export async function handleUpdateOrderStatus(
     patch.statusHistory = FieldValue.arrayUnion({ status: input.to, at: now });
 
     const meta: Record<string, unknown> = {};
+    // Posted again after "undo posting": the customer already had the "posted" message.
+    if (silent) meta.silent = true;
     if (input.courier) meta.courier = input.courier;
     if (input.trackingNo) meta.trackingNo = input.trackingNo;
     const audit: AuditEvent = {
@@ -107,6 +116,7 @@ export async function handleUpdateOrderStatus(
   });
 
   log.info('order status changed', { orderId: order.orderId, to: order.status });
+  if (silent) return { orderId: order.orderId, status: order.status, waUrl: null, message: null };
   const msg = statusMessage(order, pub, await getPrivateConfig());
   return {
     orderId: order.orderId,
@@ -140,6 +150,7 @@ async function revertOrderStatus(
       closedAt: null,
       dispatch: null,
       notReceived: null,
+      postedBefore: true,
       statusHistory: history,
     });
     // Its own audit type, so no customer email or WhatsApp message goes out.

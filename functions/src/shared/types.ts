@@ -178,6 +178,8 @@ export interface OrderDoc {
   rejection: { reason: string; at: Ts } | null;
   /** The customer said the book has not arrived (from their tracking link). Open until an admin resolves it. */
   notReceived?: { open: boolean; comment: string; at: Ts; count: number } | null;
+  /** Set by "undo posting": the customer was already told it was posted, so posting again is silent. */
+  postedBefore?: boolean;
   stockReserved: boolean;
   search: string[];
 }
