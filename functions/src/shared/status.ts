@@ -14,6 +14,19 @@ export const TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> 
   cancelled: [],
 };
 
+/**
+ * Undo for a mistaken "posted": a posted or delivered order goes back to packed (admins only).
+ * No customer message is sent, and the posting details are cleared.
+ */
+export const REVERTS: Readonly<Partial<Record<OrderStatus, readonly OrderStatus[]>>> = {
+  dispatched: ['packed'],
+  delivered: ['packed'],
+};
+
+export function canRevert(from: OrderStatus, to: OrderStatus): boolean {
+  return REVERTS[from]?.includes(to) ?? false;
+}
+
 export function isOrderStatus(s: unknown): s is OrderStatus {
   return typeof s === 'string' && (ORDER_STATUSES as readonly string[]).includes(s);
 }

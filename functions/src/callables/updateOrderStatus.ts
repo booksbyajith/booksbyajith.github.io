@@ -1,7 +1,7 @@
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { ADMIN_CALLABLE, HASH_SALT, corsOrigins } from '../options.js';
 import { updateOrderStatusSchema } from '../shared/schemas.js';
-import { canTransition, isClosing, releasesStock, requiredFields, reservesStock } from '../shared/status.js';
+import { canRevert, canTransition, isClosing, releasesStock, requiredFields, reservesStock } from '../shared/status.js';
 import { buildCourierTrackingUrl } from '../shared/templates.js';
 import type { AuditEvent, BookDoc, OrderDoc, OrderStatus } from '../shared/types.js';
 import { FieldValue, Timestamp, db } from '../lib/admin.js';
@@ -24,7 +24,8 @@ export async function handleUpdateOrderStatus(
   requireAppCheck(request);
   // Packing staff may only mark verified orders as packed; everything else is for admins.
   const input = parse(updateOrderStatusSchema, request.data);
-  const actor = input.to === 'packed' ? requireStaff(request) : requireAdmin(request);
+  const actor = input.to === 'packed' && !input.revert ? requireStaff(request) : requireAdmin(request);
+  if (input.revert) return revertOrderStatus(input.orderId, input.to, actor, input.reason ?? null);
   const missing = requiredFields(input.to).filter((f) => !input[f]);
   if (missing.length) fail('invalid-argument', 'MISSING_FIELDS', { fields: missing });
   const pub = await getPublicConfig();
@@ -106,6 +107,50 @@ export async function handleUpdateOrderStatus(
     waUrl: msg?.waUrl ?? null,
     message: msg?.message ?? null,
   };
+}
+
+/** Takes a posted or delivered order back to packed, e.g. when it was marked posted too early. */
+async function revertOrderStatus(
+  orderId: string,
+  to: OrderStatus,
+  actor: AuditEvent['by'],
+  reason: string | null,
+): Promise<UpdateOrderStatusResult> {
+  await db().runTransaction(async (tx) => {
+    const ref = db().collection('orders').doc(orderId);
+    const snap = await tx.get(ref);
+    if (!snap.exists) fail('not-found', 'NOT_FOUND');
+    const order = snap.data() as OrderDoc;
+    const from = order.status;
+    if (!canRevert(from, to)) fail('failed-precondition', 'INVALID_TRANSITION');
+    const now = Timestamp.now();
+    // The customer's timeline should no longer say posted or delivered.
+    const history = order.statusHistory.filter((h) => h.status !== 'dispatched' && h.status !== 'delivered');
+    if (!history.some((h) => h.status === to)) history.push({ status: to, at: now });
+    tx.update(ref, {
+      status: to,
+      updatedAt: now,
+      closedAt: null,
+      dispatch: null,
+      notReceived: null,
+      statusHistory: history,
+    });
+    // Its own audit type, so no customer email or WhatsApp message goes out.
+    const audit: AuditEvent = {
+      type: 'status_revert',
+      at: now,
+      by: actor,
+      from,
+      to,
+      note: reason,
+      meta: order.dispatch
+        ? { courier: order.dispatch.courier, trackingNo: order.dispatch.trackingNo || null }
+        : null,
+    };
+    tx.create(ref.collection('audit').doc(), audit);
+  });
+  log.info('order status reverted', { orderId, to });
+  return { orderId, status: to, waUrl: null, message: null };
 }
 
 export const updateOrderStatus = onCall(

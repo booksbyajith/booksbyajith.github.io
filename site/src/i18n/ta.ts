@@ -498,6 +498,9 @@ export const ta: Dict = {
   'admin.action.deliver': 'ஒப்படைக்கப்பட்டதாகக் குறி',
   'admin.action.reject': 'கட்டணத்தை நிராகரி',
   'admin.action.cancel': 'ஆர்டரை ரத்து செய்',
+  'admin.action.unpost': 'அனுப்பியதை ரத்து செய் (இன்னும் அனுப்பவில்லை)',
+  'admin.action.unpostConfirm':
+    "இந்த ஆர்டரை மீண்டும் 'பொதி செய்யப்பட்டது' நிலைக்கு மாற்றவா? புத்தகம் இன்னும் அனுப்பப்படவில்லை என்றால் இதைப் பயன்படுத்தவும். அனுப்பிய விவரங்கள் நீக்கப்படும், வாடிக்கையாளருக்கு செய்தி அனுப்பப்படாது.",
   'admin.action.reopen': 'மீண்டும் திற',
   'admin.action.sendWhatsapp': 'WhatsApp செய்தி அனுப்பு',
   'admin.action.resend': 'மீண்டும் செய்தி அனுப்பு',

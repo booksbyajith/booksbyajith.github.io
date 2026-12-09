@@ -181,6 +181,8 @@ export const updateOrderStatusSchema = z.object({
   courier: optText(60),
   trackingNo: optText(60),
   reason: optText(300),
+  /** Undo a mistaken "posted" (see REVERTS). */
+  revert: z.boolean().optional(),
 });
 export type UpdateOrderStatusInput = z.infer<typeof updateOrderStatusSchema>;
 

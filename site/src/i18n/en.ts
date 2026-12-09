@@ -504,6 +504,9 @@ export const en: Dict = {
   'admin.action.deliver': 'Mark delivered',
   'admin.action.reject': 'Reject payment',
   'admin.action.cancel': 'Cancel order',
+  'admin.action.unpost': 'Undo posting (not posted yet)',
+  'admin.action.unpostConfirm':
+    'Move this order back to Packed? Use this if the book has not been posted yet. The posting details are cleared and the customer is not messaged.',
   'admin.action.reopen': 'Reopen',
   'admin.action.sendWhatsapp': 'Send WhatsApp message',
   'admin.action.resend': 'Message again',

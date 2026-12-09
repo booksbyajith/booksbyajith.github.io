@@ -209,5 +209,23 @@ test('posted orders become delivered after 4 working days; the customer can repo
     'data-not-received',
     'true',
   );
+
+  // Marked posted too early: undo it. Back to packed, posting details gone, no customer message.
+  await admin.click(`[data-order-row="${orderId}"] a`);
+  await admin.click('[data-testid="unpost"]');
+  await expect(admin.locator('[data-testid="detail-status"]')).toHaveText('ඇසුරුම් කළා – තැපැල් කිරීමට සූදානම්');
+  await expect(admin.locator('[data-testid="unpost"]')).toHaveCount(0);
+  await expect(admin.locator('[data-audit-type="status_revert"]')).toContainText('delivered → packed');
+  const back = (await db.doc(`orders/${orderId}`).get()).data()!;
+  expect(back.status).toBe('packed');
+  expect(back.dispatch).toBeNull();
+  expect(back.closedAt).toBeNull();
+  expect(back.statusHistory.map((h: { status: string }) => h.status)).not.toContain('delivered');
+  expect(back.statusHistory.map((h: { status: string }) => h.status)).not.toContain('dispatched');
   await admin.close();
+  const again = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await again.goto(`track/#${orderId}/${key}`);
+  await expect(again.locator('[data-testid="track-status"]')).toContainText('ඇසුරුම්');
+  await expect(again.locator('[data-testid="nr-open"]')).toHaveCount(0);
+  await again.close();
 });

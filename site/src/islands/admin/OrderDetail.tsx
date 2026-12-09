@@ -2,7 +2,7 @@ import { mergePrivateConfig } from '@shared/defaults';
 import { l10nText as tl } from '@shared/l10n';
 import { OVERSEAS, regionLine } from '@shared/districts';
 import { formatLKR } from '@shared/pricing';
-import { TRANSITIONS, requiredFields, templateKeyFor } from '@shared/status';
+import { REVERTS, TRANSITIONS, requiredFields, templateKeyFor } from '@shared/status';
 import { bookTitles, buildTrackUrl, buildWaUrl, buildMapsUrl, renderTemplate } from '@shared/templates';
 import type { AuditEvent, OrderDoc, OrderStatus, PrivateConfig, PublicConfig } from '@shared/types';
 import { useEffect, useState } from 'preact/hooks';
@@ -176,6 +176,22 @@ export function OrderDetail({ orderId }: { orderId: string }) {
     else if (window.confirm(t('admin.confirmStatus', { status: t(`status.${to}` as I18nKey) }))) void act(to);
   };
 
+  // Undo a mistaken "posted": back to packed, no message to the customer.
+  const unpost = async () => {
+    if (!window.confirm(t('admin.action.unpostConfirm'))) return;
+    setErr(null);
+    setWaUrl(null);
+    setBusy(true);
+    try {
+      await call('updateOrderStatus', { orderId, to: 'packed', revert: true });
+    } catch (e) {
+      const ce = callError(e);
+      setErr(ce.code === 'INVALID_TRANSITION' ? t('admin.error.transition') : `${ce.status} ${ce.code ?? ''}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const [slipErr, setSlipErr] = useState<string | null>(null);
   const viewSlip = async () => {
     setSlipErr(null);
@@ -277,6 +293,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               {t(ACTION[to])}
             </button>
           ))}
+          {REVERTS[order.status]?.includes('packed') && (
+            <button type="button" class="btn-secondary" onClick={unpost} disabled={busy} data-testid="unpost">
+              ↩ {t('admin.action.unpost')}
+            </button>
+          )}
           {(order.status === 'payment_verified' || order.status === 'packed') && (
             <button type="button" class="btn-secondary" onClick={copyForStaff} data-testid="copy-staff">
               {copied ? `✓ ${t('admin.action.copied')}` : `⧉ ${t('admin.action.copyForStaff')}`}

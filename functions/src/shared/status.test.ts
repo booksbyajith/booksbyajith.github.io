@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canRevert,
   ORDER_STATUSES,
   TRANSITIONS,
   canTransition,
@@ -59,5 +60,15 @@ describe('transition rules', () => {
   });
   it('customer emails', () => {
     expect(ORDER_STATUSES.filter(customerEmailFor)).toEqual(['payment_verified', 'dispatched', 'rejected']);
+  });
+});
+
+describe('undo posting', () => {
+  it('takes a posted or delivered order back to packed only', () => {
+    expect(canRevert('dispatched', 'packed')).toBe(true);
+    expect(canRevert('delivered', 'packed')).toBe(true);
+    expect(canRevert('delivered', 'payment_verified')).toBe(false);
+    expect(canRevert('packed', 'payment_verified')).toBe(false);
+    expect(canRevert('cancelled', 'packed')).toBe(false);
   });
 });

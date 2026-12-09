@@ -495,6 +495,9 @@ export const si = {
   'admin.action.deliver': 'බාර දුන් බව සලකුණු කරන්න',
   'admin.action.reject': 'ගෙවීම ප්‍රතික්ෂේප කරන්න',
   'admin.action.cancel': 'ඇණවුම අවලංගු කරන්න',
+  'admin.action.unpost': 'තැපැල් කිරීම අවලංගු කරන්න (තවම තැපැල් කර නැත)',
+  'admin.action.unpostConfirm':
+    "මෙම ඇණවුම නැවත 'ඇසුරුම් කළ' තත්ත්වයට ගෙන යන්නද? පොත තවම තැපැල් කර නැත්නම් මෙය භාවිත කරන්න. තැපැල් විස්තර ඉවත් වන අතර පාරිභෝගිකයාට පණිවිඩයක් නොයයි.",
   'admin.action.reopen': 'නැවත විවෘත කරන්න',
   'admin.action.sendWhatsapp': 'WhatsApp පණිවිඩය යවන්න',
   'admin.action.resend': 'නැවත පණිවිඩය යවන්න',
