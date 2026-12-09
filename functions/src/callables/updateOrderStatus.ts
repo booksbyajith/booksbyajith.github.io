@@ -49,7 +49,11 @@ export async function handleUpdateOrderStatus(
     const repost =
       input.to === 'dispatched' &&
       (!!order.postedBefore ||
-        !(await tx.get(ref.collection('audit').where('type', '==', 'status_revert').limit(1))).empty);
+        !(
+          await tx.get(
+            ref.collection('audit').where('type', '==', 'status_revert').where('to', '==', 'packed').limit(1),
+          )
+        ).empty);
     silent = repost && !input.notifyCustomer;
 
     const stockLines = order.items.filter((i) => !i.preorder);
@@ -141,6 +145,26 @@ async function revertOrderStatus(
     const from = order.status;
     if (!canRevert(from, to)) fail('failed-precondition', 'INVALID_TRANSITION');
     const now = Timestamp.now();
+    if (to === 'dispatched') {
+      // Posted but not arrived yet: drop "delivered", keep the posting details, restart the countdown.
+      tx.update(ref, {
+        status: to,
+        updatedAt: now,
+        closedAt: null,
+        statusHistory: order.statusHistory.filter((h) => h.status !== 'delivered'),
+        ...(order.dispatch ? { 'dispatch.countdownFrom': now } : {}),
+      });
+      tx.create(ref.collection('audit').doc(), {
+        type: 'status_revert',
+        at: now,
+        by: actor,
+        from,
+        to,
+        note: reason,
+        meta: null,
+      } satisfies AuditEvent);
+      return;
+    }
     // The customer's timeline should no longer say posted or delivered.
     const history = order.statusHistory.filter((h) => h.status !== 'dispatched' && h.status !== 'delivered');
     if (!history.some((h) => h.status === to)) history.push({ status: to, at: now });

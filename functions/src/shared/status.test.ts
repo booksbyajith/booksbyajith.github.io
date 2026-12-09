@@ -67,6 +67,8 @@ describe('undo posting', () => {
   it('takes a posted or delivered order back to packed only', () => {
     expect(canRevert('dispatched', 'packed')).toBe(true);
     expect(canRevert('delivered', 'packed')).toBe(true);
+    expect(canRevert('delivered', 'dispatched')).toBe(true);
+    expect(canRevert('dispatched', 'dispatched')).toBe(false);
     expect(canRevert('delivered', 'payment_verified')).toBe(false);
     expect(canRevert('packed', 'payment_verified')).toBe(false);
     expect(canRevert('cancelled', 'packed')).toBe(false);

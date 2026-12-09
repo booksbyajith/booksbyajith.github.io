@@ -7,7 +7,7 @@ const ms = (t: unknown) => (t instanceof Timestamp ? t.toMillis() : 0);
 
 export function isDeliveryDue(order: Pick<OrderDoc, 'status' | 'dispatch'>, now = Date.now()): boolean {
   if (order.status !== 'dispatched') return false;
-  const posted = ms(order.dispatch?.dispatchedAt);
+  const posted = Math.max(ms(order.dispatch?.dispatchedAt), ms(order.dispatch?.countdownFrom));
   return posted > 0 && now >= deliveryDueAt(posted);
 }
 

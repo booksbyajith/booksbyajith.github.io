@@ -174,7 +174,14 @@ export interface OrderDoc {
   dedicationNote: string | null;
   slip: { path: string; contentType: string; sizeBytes: number; sha256: string } | null;
   statusHistory: { status: OrderStatus; at: Ts }[];
-  dispatch: { courier: string; trackingNo: string; trackingUrl: string | null; dispatchedAt: Ts } | null;
+  dispatch: {
+    courier: string;
+    trackingNo: string;
+    trackingUrl: string | null;
+    dispatchedAt: Ts;
+    /** Set when a delivered order goes back to posted: the auto-delivery countdown restarts here. */
+    countdownFrom?: Ts;
+  } | null;
   rejection: { reason: string; at: Ts } | null;
   /** The customer said the book has not arrived (from their tracking link). Open until an admin resolves it. */
   notReceived?: { open: boolean; comment: string; at: Ts; count: number } | null;

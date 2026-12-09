@@ -504,6 +504,9 @@ export const en: Dict = {
   'admin.action.deliver': 'Mark delivered',
   'admin.action.reject': 'Reject payment',
   'admin.action.cancel': 'Cancel order',
+  'admin.action.undeliver': 'Back to Posted (not delivered yet)',
+  'admin.action.undeliverConfirm':
+    'Move this order back to Posted? Use this if the book was posted but has not arrived yet. It is marked delivered automatically again 4 working days from today. The customer is not messaged.',
   'admin.action.unpost': 'Undo posting (not posted yet)',
   'admin.action.unpostConfirm':
     'Move this order back to Packed? Use this if the book has not been posted yet. The posting details are cleared and the customer is not messaged.',

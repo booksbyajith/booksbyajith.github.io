@@ -15,12 +15,12 @@ export const TRANSITIONS: Readonly<Record<OrderStatus, readonly OrderStatus[]>> 
 };
 
 /**
- * Undo for a mistaken "posted": a posted or delivered order goes back to packed (admins only).
- * No customer message is sent, and the posting details are cleared.
+ * Undo (admins only, no customer message): a delivered order goes back to posted (not arrived yet),
+ * or a posted/delivered order back to packed (not posted yet, posting details cleared).
  */
 export const REVERTS: Readonly<Partial<Record<OrderStatus, readonly OrderStatus[]>>> = {
   dispatched: ['packed'],
-  delivered: ['packed'],
+  delivered: ['dispatched', 'packed'],
 };
 
 export function canRevert(from: OrderStatus, to: OrderStatus): boolean {

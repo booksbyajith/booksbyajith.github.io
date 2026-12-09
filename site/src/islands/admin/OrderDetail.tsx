@@ -34,7 +34,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   const [courierOther, setCourierOther] = useState('');
   const [trackingNo, setTrackingNo] = useState('');
   const [notifyAgain, setNotifyAgain] = useState(false);
-  const postedBefore = !!order?.postedBefore || audit.some((e) => e.type === 'status_revert');
+  const postedBefore =
+    !!order?.postedBefore || audit.some((e) => e.type === 'status_revert' && e.to === 'packed');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -184,13 +185,14 @@ export function OrderDetail({ orderId }: { orderId: string }) {
   };
 
   // Undo a mistaken "posted": back to packed, no message to the customer.
-  const unpost = async () => {
-    if (!window.confirm(t('admin.action.unpostConfirm'))) return;
+  const unpost = async (to: 'packed' | 'dispatched' = 'packed') => {
+    if (!window.confirm(t(to === 'packed' ? 'admin.action.unpostConfirm' : 'admin.action.undeliverConfirm')))
+      return;
     setErr(null);
     setWaUrl(null);
     setBusy(true);
     try {
-      await call('updateOrderStatus', { orderId, to: 'packed', revert: true });
+      await call('updateOrderStatus', { orderId, to, revert: true });
     } catch (e) {
       const ce = callError(e);
       setErr(
@@ -302,8 +304,25 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               {t(ACTION[to])}
             </button>
           ))}
+          {REVERTS[order.status]?.includes('dispatched') && (
+            <button
+              type="button"
+              class="btn-secondary"
+              onClick={() => unpost('dispatched')}
+              disabled={busy}
+              data-testid="undeliver"
+            >
+              ↩ {t('admin.action.undeliver')}
+            </button>
+          )}
           {REVERTS[order.status]?.includes('packed') && (
-            <button type="button" class="btn-secondary" onClick={unpost} disabled={busy} data-testid="unpost">
+            <button
+              type="button"
+              class="btn-secondary"
+              onClick={() => unpost('packed')}
+              disabled={busy}
+              data-testid="unpost"
+            >
               ↩ {t('admin.action.unpost')}
             </button>
           )}

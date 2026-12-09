@@ -210,12 +210,33 @@ test('posted orders become delivered after 4 working days; the customer can repo
     'true',
   );
 
-  // Marked posted too early: undo it. Back to packed, posting details gone, no customer message.
+  // Marked delivered but not arrived yet: back to posted. The countdown restarts, so it stays posted.
   await admin.click(`[data-order-row="${orderId}"] a`);
+  await admin.click('[data-testid="undeliver"]');
+  await expect(admin.locator('[data-testid="detail-status"]')).toHaveText(/තැපැල් කළා/);
+  await expect(admin.locator('[data-testid="undeliver"]')).toHaveCount(0);
+  await expect(
+    admin.locator('[data-audit-type="status_revert"]', { hasText: 'delivered → dispatched' }),
+  ).toBeVisible();
+  const reposted = (await db.doc(`orders/${orderId}`).get()).data()!;
+  expect(reposted.status).toBe('dispatched');
+  expect(reposted.closedAt).toBeNull();
+  expect(reposted.dispatch.courier).toBeTruthy();
+  expect(reposted.dispatch.countdownFrom).toBeTruthy();
+  expect(reposted.statusHistory.map((h: { status: string }) => h.status)).not.toContain('delivered');
+  const look = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await look.goto(`track/#${orderId}/${key}`);
+  await expect(look.locator('[data-testid="track-status"]')).toContainText('තැපැල්');
+  await look.close();
+  expect((await db.doc(`orders/${orderId}`).get()).get('status')).toBe('dispatched');
+
+  // Marked posted too early: undo it. Back to packed, posting details gone, no customer message.
   await admin.click('[data-testid="unpost"]');
   await expect(admin.locator('[data-testid="detail-status"]')).toHaveText('ඇසුරුම් කළා – තැපැල් කිරීමට සූදානම්');
   await expect(admin.locator('[data-testid="unpost"]')).toHaveCount(0);
-  await expect(admin.locator('[data-audit-type="status_revert"]')).toContainText('delivered → packed');
+  await expect(
+    admin.locator('[data-audit-type="status_revert"]', { hasText: 'dispatched → packed' }),
+  ).toBeVisible();
   const back = (await db.doc(`orders/${orderId}`).get()).data()!;
   expect(back.status).toBe('packed');
   expect(back.dispatch).toBeNull();
