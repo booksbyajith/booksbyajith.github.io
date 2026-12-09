@@ -326,9 +326,7 @@ export function OrderDetail({ orderId }: { orderId: string }) {
               ↩ {t('admin.action.unpost')}
             </button>
           )}
-          {(order.status === 'payment_verified' ||
-            order.status === 'packed' ||
-            order.status === 'dispatched') && (
+          {(order.status === 'payment_verified' || order.status === 'packed') && (
             <button type="button" class="btn-secondary" onClick={copyForStaff} data-testid="copy-staff">
               {copied ? `✓ ${t('admin.action.copied')}` : `⧉ ${t('admin.action.copyForStaff')}`}
             </button>
