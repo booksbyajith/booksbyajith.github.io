@@ -75,7 +75,7 @@ test.describe('site shell', () => {
   test('book pages carry valid Book JSON-LD and book OG tags', async ({ page }) => {
     await page.goto('en/books/finding-sinhabahu/');
     const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!);
-    expect(ld['@type']).toBe('Book');
+    expect(ld['@type']).toEqual(['Book', 'Product']);
     expect(ld.isbn).toBe('978-955-665-398-4');
     expect(ld.numberOfPages).toBe(334);
     expect(ld.award).toContain('Winner, State Literary Award 2020 (Social Science)');

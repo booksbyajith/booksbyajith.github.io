@@ -26,7 +26,9 @@ const front = featured.covers.find((c) => c.kind === 'front')!;
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
-  name: t('site.name'),
+  // Google shows this as the site name in search results.
+  name: t('site.brand'),
+  alternateName: ['Dr. Ajith Amarasinghe', 'වෛද්‍ය අජිත් අමරසිංහ', 'booksbyajith'],
   url: absUrl(href(lang, '/')),
   inLanguage: lang,
 };

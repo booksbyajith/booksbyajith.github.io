@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { AstroUserConfig } from 'astro';
+import { INLINE_SCRIPTS } from './inlineScripts';
 import type { PublicEnv } from './env.schema';
 
 type CspConfig = Exclude<NonNullable<NonNullable<AstroUserConfig['security']>['csp']>, boolean>;
@@ -64,7 +66,12 @@ export function cspConfig(env: PublicEnv): CspConfig {
   return {
     algorithm: 'SHA-256',
     directives: directives as CspDirectives,
-    scriptDirective: { resources: scriptResources },
+    scriptDirective: {
+      resources: scriptResources,
+      hashes: INLINE_SCRIPTS.map(
+        (s) => `sha256-${createHash('sha256').update(s).digest('base64')}` as `sha256-${string}`,
+      ),
+    },
     styleDirective: { resources: ["'self'"] },
   };
 }

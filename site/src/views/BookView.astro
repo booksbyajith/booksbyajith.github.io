@@ -48,7 +48,8 @@ if (book.launch)
 
 const jsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'Book',
+  // Also a Product, so Google reads the Offer (in LKR) instead of guessing the currency from "Rs.".
+  '@type': ['Book', 'Product'],
   name: book.title.si,
   alternateName: book.title.en !== book.title.si ? book.title.en : undefined,
   author: { '@type': 'Person', name: 'Ajith Amarasinghe', honorificPrefix: 'Dr.' },
@@ -69,6 +70,8 @@ const jsonLd = {
           '@type': 'Offer',
           price: book.defaults.priceLKR,
           priceCurrency: 'LKR',
+          itemCondition: 'https://schema.org/NewCondition',
+          seller: { '@type': 'Organization', name: 'Books by Ajith' },
           availability: book.defaults.inStock
             ? 'https://schema.org/InStock'
             : 'https://schema.org/OutOfStock',
