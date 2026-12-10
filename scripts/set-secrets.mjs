@@ -3,30 +3,41 @@
 // Values are typed with hidden input and piped straight to the Firebase CLI; nothing is
 // printed or stored. Optional integrations you skip are set to "disabled".
 //   pnpm exec node scripts/set-secrets.mjs --project <id>
-//   pnpm exec node scripts/set-secrets.mjs --project <id> --only SMTP_PASS,TEAM_EMAILS
+//   pnpm exec node scripts/set-secrets.mjs --project <id> --only SMTP,TEAM_EMAILS
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
 
+// The five secrets stored in Secret Manager (it bills each stored secret beyond six).
+// SMTP, TELEGRAM and WHATSAPP each bundle several values as JSON.
 const SECRETS = [
-  { name: 'SMTP_HOST', help: 'SMTP server host name, e.g. smtp.gmail.com' },
-  { name: 'SMTP_PORT', help: 'SMTP port: 465 (SSL) or 587 (STARTTLS)' },
-  { name: 'SMTP_USER', help: 'SMTP user name (usually the sending email address)' },
-  { name: 'SMTP_PASS', help: 'SMTP password or app password' },
-  { name: 'MAIL_FROM', help: 'Sender shown on emails, e.g. Books <orders@your-domain>' },
+  {
+    name: 'SMTP',
+    fields: [
+      { key: 'host', help: 'SMTP server host name, e.g. smtp.gmail.com' },
+      { key: 'port', help: 'SMTP port: 465 (SSL) or 587 (STARTTLS)' },
+      { key: 'user', help: 'SMTP user name (usually the sending email address)' },
+      { key: 'pass', help: 'SMTP password or app password' },
+      { key: 'from', help: 'Sender shown on emails, e.g. Books <orders@your-domain>' },
+    ],
+  },
   { name: 'TEAM_EMAILS', help: 'Comma-separated addresses that receive new-order emails' },
   { name: 'HASH_SALT', help: 'Leave empty to generate a random value (recommended)', generate: true },
-  { name: 'TELEGRAM_BOT_TOKEN', help: 'Optional. Leave empty to disable Telegram alerts', optional: true },
-  { name: 'TELEGRAM_CHAT_ID', help: 'Optional. Leave empty to disable Telegram alerts', optional: true },
   {
-    name: 'WA_TOKEN',
-    help: 'Optional. WhatsApp Cloud API permanent token. Leave empty to disable',
+    name: 'TELEGRAM',
     optional: true,
+    fields: [
+      { key: 'token', help: 'Optional. Telegram bot token. Leave empty to disable Telegram alerts' },
+      { key: 'chatId', help: 'Optional. Telegram chat ID. Leave empty to disable Telegram alerts' },
+    ],
   },
   {
-    name: 'WA_PHONE_NUMBER_ID',
-    help: 'Optional. WhatsApp Cloud API phone number ID. Leave empty to disable',
+    name: 'WHATSAPP',
     optional: true,
+    fields: [
+      { key: 'token', help: 'Optional. WhatsApp Cloud API permanent token. Leave empty to disable' },
+      { key: 'phoneNumberId', help: 'Optional. WhatsApp Cloud API phone number ID. Leave empty to disable' },
+    ],
   },
 ];
 
@@ -84,13 +95,29 @@ function setSecret(name, value) {
 
 for (const s of SECRETS) {
   if (only && !only.includes(s.name)) continue;
-  console.log(`\n${s.name} — ${s.help}`);
-  let value = await askHidden(`${s.name}: `);
-  if (!value && s.generate) value = randomBytes(32).toString('hex');
-  if (!value && s.optional) value = 'disabled';
-  if (!value) {
-    console.error(`${s.name} is required.`);
-    process.exit(1);
+  let value;
+  if (s.fields) {
+    const o = {};
+    for (const f of s.fields) {
+      console.log(`\n${s.name}.${f.key} — ${f.help}`);
+      o[f.key] = await askHidden(`${s.name}.${f.key}: `);
+    }
+    const empty = Object.values(o).filter((v) => !v).length;
+    if (empty && s.optional && empty === s.fields.length) value = 'disabled';
+    else if (empty) {
+      console.error(
+        `${s.name}: every value is required${s.optional ? ' (or leave all empty to disable)' : ''}.`,
+      );
+      process.exit(1);
+    } else value = JSON.stringify(o);
+  } else {
+    console.log(`\n${s.name} — ${s.help}`);
+    value = await askHidden(`${s.name}: `);
+    if (!value && s.generate) value = randomBytes(32).toString('hex');
+    if (!value) {
+      console.error(`${s.name} is required.`);
+      process.exit(1);
+    }
   }
   await setSecret(s.name, value);
   console.log(`${s.name}: saved.`);

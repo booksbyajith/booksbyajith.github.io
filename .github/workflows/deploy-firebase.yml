@@ -69,6 +69,19 @@ jobs:
       - name: Remove unused secret versions
         if: inputs.functions
         run: pnpm exec firebase functions:secrets:prune --force --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+      # Before December 2026 the email, Telegram and WhatsApp settings were nine separate secrets.
+      # They are now three JSON bundles; the deployed functions no longer use the old ones.
+      - name: Delete the old separate secrets
+        if: inputs.functions
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          for s in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID WA_TOKEN WA_PHONE_NUMBER_ID; do
+            if gcloud secrets describe "$s" --project "$PROJECT" > /dev/null 2>&1; then
+              gcloud secrets delete "$s" --project "$PROJECT" --quiet > /dev/null
+              echo "$s: deleted"
+            fi
+          done
       # The functions were just deployed against each secret's latest version, so older
       # versions (enabled or disabled, both billed) are no longer used: destroy them.
       - name: Destroy old secret versions

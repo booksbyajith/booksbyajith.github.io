@@ -7,28 +7,32 @@ export const SITE_URL = defineString('SITE_URL', { default: '' });
 export const ALLOWED_ORIGINS = defineString('ALLOWED_ORIGINS', { default: '' });
 export const STORAGE_BUCKET = defineString('STORAGE_BUCKET', { default: '' });
 
-export const SMTP_HOST = defineSecret('SMTP_HOST');
-export const SMTP_PORT = defineSecret('SMTP_PORT');
-export const SMTP_USER = defineSecret('SMTP_USER');
-export const SMTP_PASS = defineSecret('SMTP_PASS');
-export const MAIL_FROM = defineSecret('MAIL_FROM');
+// Five secrets in all: Secret Manager bills each stored secret beyond the first six.
+// Related values are bundled as JSON so the count stays inside that free allowance.
+/** JSON {host, port, user, pass, from} */
+export const SMTP = defineSecret('SMTP');
 export const TEAM_EMAILS = defineSecret('TEAM_EMAILS');
 export const HASH_SALT = defineSecret('HASH_SALT');
-export const TELEGRAM_BOT_TOKEN = defineSecret('TELEGRAM_BOT_TOKEN');
-export const TELEGRAM_CHAT_ID = defineSecret('TELEGRAM_CHAT_ID');
-export const WA_TOKEN = defineSecret('WA_TOKEN');
-export const WA_PHONE_NUMBER_ID = defineSecret('WA_PHONE_NUMBER_ID');
+/** JSON {token, chatId}, or "disabled" */
+export const TELEGRAM = defineSecret('TELEGRAM');
+/** JSON {token, phoneNumberId}, or "disabled" */
+export const WHATSAPP = defineSecret('WHATSAPP');
 
-export const SMTP_SECRETS = [SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM];
-export const ALL_SECRETS = [
-  ...SMTP_SECRETS,
-  TEAM_EMAILS,
-  HASH_SALT,
-  TELEGRAM_BOT_TOKEN,
-  TELEGRAM_CHAT_ID,
-  WA_TOKEN,
-  WA_PHONE_NUMBER_ID,
-];
+export const SMTP_SECRETS = [SMTP];
+export const ALL_SECRETS = [SMTP, TEAM_EMAILS, HASH_SALT, TELEGRAM, WHATSAPP];
+
+/** Reads a JSON-bundle secret as string fields; anything unreadable (e.g. "disabled") gives {}. */
+export function secretFields(p: { value(): string }): Record<string, string> {
+  try {
+    const o: unknown = JSON.parse(p.value());
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
+    return Object.fromEntries(
+      Object.entries(o as Record<string, unknown>).map(([k, v]) => [k, v == null ? '' : String(v)]),
+    );
+  } catch {
+    return {};
+  }
+}
 
 export function isEmulator(): boolean {
   return process.env.FUNCTIONS_EMULATOR === 'true';

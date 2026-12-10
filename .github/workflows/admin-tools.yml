@@ -11,6 +11,7 @@ on:
         type: choice
         options:
           - sync-secrets
+          - test-email
           - seed
           - grant-admins
           - revoke-admins
@@ -63,20 +64,40 @@ jobs:
             echo "$1: saved"
           }
           for name in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM TEAM_EMAILS; do
-            value="${!name}"
-            if [ -z "$value" ]; then echo "::error::Repository secret $name is missing"; exit 1; fi
-            put "$name" "$value"
+            if [ -z "${!name}" ]; then echo "::error::Repository secret $name is missing"; exit 1; fi
           done
-          for name in TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID WA_TOKEN WA_PHONE_NUMBER_ID; do
-            value="${!name}"
-            put "$name" "${value:-disabled}"
-          done
+          # Related values are stored together as JSON: five secrets in all, inside Secret Manager's
+          # free allowance of six (each further stored secret is billed monthly).
+          put SMTP "$(jq -cn --arg host "$SMTP_HOST" --arg port "$SMTP_PORT" --arg user "$SMTP_USER" \
+            --arg pass "$SMTP_PASS" --arg from "$MAIL_FROM" '{host:$host,port:$port,user:$user,pass:$pass,from:$from}')"
+          put TEAM_EMAILS "$TEAM_EMAILS"
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            put TELEGRAM "$(jq -cn --arg token "$TELEGRAM_BOT_TOKEN" --arg chatId "$TELEGRAM_CHAT_ID" '{token:$token,chatId:$chatId}')"
+          else
+            put TELEGRAM disabled
+          fi
+          if [ -n "$WA_TOKEN" ] && [ -n "$WA_PHONE_NUMBER_ID" ]; then
+            put WHATSAPP "$(jq -cn --arg token "$WA_TOKEN" --arg id "$WA_PHONE_NUMBER_ID" '{token:$token,phoneNumberId:$id}')"
+          else
+            put WHATSAPP disabled
+          fi
           # HASH_SALT is generated once and never replaced (changing it would orphan stored hashes).
           if gcloud secrets describe HASH_SALT --project "$PROJECT" > /dev/null 2>&1; then
             echo "HASH_SALT: already exists, kept"
           else
             put HASH_SALT "$(openssl rand -hex 32)"
           fi
+
+      - name: Send a test email to the team (checks the SMTP secret)
+        if: inputs.task == 'test-email'
+        env:
+          PROJECT: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          SMTP_JSON="$(gcloud secrets versions access latest --secret=SMTP --project "$PROJECT")"
+          TEAM_EMAILS="$(gcloud secrets versions access latest --secret=TEAM_EMAILS --project "$PROJECT")"
+          export SMTP_JSON TEAM_EMAILS
+          node scripts/test-email.mjs
 
       - name: Seed books and settings (creates missing documents only)
         if: inputs.task == 'seed'

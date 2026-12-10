@@ -1,19 +1,14 @@
 import { buildReceiptPdf } from '../lib/receiptPdf.js';
 import { buildTrackUrl } from '../shared/templates.js';
 import {
-  MAIL_FROM,
   SITE_URL,
-  SMTP_HOST,
-  SMTP_PASS,
-  SMTP_PORT,
-  SMTP_USER,
+  SMTP,
   TEAM_EMAILS,
-  TELEGRAM_BOT_TOKEN,
-  TELEGRAM_CHAT_ID,
-  WA_PHONE_NUMBER_ID,
-  WA_TOKEN,
+  TELEGRAM,
+  WHATSAPP,
   isEmulator,
   isSet,
+  secretFields,
 } from '../options.js';
 import type { OrderDoc } from '../shared/types.js';
 import { FieldValue, Timestamp, bucket, db } from '../lib/admin.js';
@@ -72,23 +67,30 @@ export function outboxChannels(): Channels {
 
 export function realChannels(graphApiVersion: string): Channels {
   return {
-    email: (m) =>
-      sendEmail(
+    email: (m) => {
+      const smtp = secretFields(SMTP);
+      return sendEmail(
         {
-          host: secret(SMTP_HOST),
-          port: Number(secret(SMTP_PORT)) || 587,
-          user: secret(SMTP_USER),
-          pass: secret(SMTP_PASS),
-          from: secret(MAIL_FROM),
+          host: smtp.host ?? '',
+          port: Number(smtp.port) || 587,
+          user: smtp.user ?? '',
+          pass: smtp.pass ?? '',
+          from: smtp.from ?? '',
         },
         m,
-      ),
-    telegram: (text) => sendTelegram(secret(TELEGRAM_BOT_TOKEN), secret(TELEGRAM_CHAT_ID), text),
-    whatsapp: (m) =>
-      sendWhatsAppTemplate(
-        { token: secret(WA_TOKEN), phoneNumberId: secret(WA_PHONE_NUMBER_ID), graphApiVersion },
+      );
+    },
+    telegram: (text) => {
+      const tg = secretFields(TELEGRAM);
+      return sendTelegram(tg.token ?? '', tg.chatId ?? '', text);
+    },
+    whatsapp: (m) => {
+      const wa = secretFields(WHATSAPP);
+      return sendWhatsAppTemplate(
+        { token: wa.token ?? '', phoneNumberId: wa.phoneNumberId ?? '', graphApiVersion },
         m,
-      ),
+      );
+    },
   };
 }
 
@@ -149,8 +151,8 @@ export async function runtimeSettings(): Promise<NotifySettings> {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
-    telegramEnabled: isSet(secret(TELEGRAM_BOT_TOKEN)) && isSet(secret(TELEGRAM_CHAT_ID)),
-    whatsappEnabled: isSet(secret(WA_TOKEN)) && isSet(secret(WA_PHONE_NUMBER_ID)),
+    telegramEnabled: isSet(secretFields(TELEGRAM).token) && isSet(secretFields(TELEGRAM).chatId),
+    whatsappEnabled: isSet(secretFields(WHATSAPP).token) && isSet(secretFields(WHATSAPP).phoneNumberId),
     pub,
     priv,
     templateVars: (o) => templateVars(o, pub),

@@ -201,7 +201,7 @@ These are GitHub *secrets*: nobody can read them back, and they never appear in 
 
 GitHub → **Actions → Admin tools (secrets, seed data, admin access) → Run workflow** → task **sync-secrets** → **Run workflow**.
 
-**Expected:** a green run whose log shows `SMTP_HOST: saved`, …, `HASH_SALT: saved` (or "already exists, kept" on later runs). Optional Telegram and WhatsApp secrets you haven't set are saved as `disabled`. Run this again whenever you change one of the GitHub secrets, then redeploy functions (step 11).
+**Expected:** a green run whose log shows `SMTP: saved`, `TEAM_EMAILS: saved`, `TELEGRAM: …`, `WHATSAPP: …`, `HASH_SALT: saved` (or "already exists, kept" on later runs). The email settings are stored together as one secret (`SMTP`), and Telegram and WhatsApp as one each, so Google Cloud keeps five secrets in all (within its free allowance). Optional Telegram and WhatsApp secrets you haven't set are saved as `disabled`. Run this again whenever you change one of the GitHub secrets, then redeploy functions (step 11).
 
 ## 11. Deploy rules, indexes and functions
 
