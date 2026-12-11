@@ -37,6 +37,11 @@ const T = {
     orderNow: 'දැන් ඇණවුම් කරන්න',
     followUs: 'නව පොත් සහ ලිපි ගැන දැනුවත් වීමට අපව අනුගමනය කරන්න:',
     followInvite: 'ශ්‍රී ලංකාවේ සැඟවුණු ඉතිහාසය ගැන තවත් දැනගැනීමට කරුණාකර අපව අනුගමනය කරන්න!',
+    postageSubject: 'තැපැල් ගාස්තුව ගෙවන්න',
+    postageBody:
+      'ඔබගේ පොත ඇසුරුම් කර විදෙස් තැපැල් කිරීමට සූදානම්. කරුණාකර පහත තැපැල් ගාස්තුව අපගේ බැංකු ගිණුමට බැර කර, පහත බොත්තම ඔබා බැංකු ගිණුම් විස්තර බලා රිසිට්පත උඩුගත කරන්න. ගෙවීම තහවුරු වූ පසු අපි පොත තැපැල් කරන්නෙමු.',
+    postageFee: 'තැපැල් ගාස්තුව',
+    postagePay: 'තැපැල් ගාස්තුව ගෙවන්න',
   },
   en: {
     siteName: 'Books by Ajith Amarasinghe',
@@ -69,6 +74,11 @@ const T = {
     orderNow: 'Order now',
     followUs: 'Follow us for news about new books and articles:',
     followInvite: 'Please follow us to discover more of Sri Lanka’s hidden history!',
+    postageSubject: 'Please pay the postage fee',
+    postageBody:
+      'Your book is packed and ready to post overseas. Please transfer the postage fee below to our bank account: tap the button to see the bank details and upload your slip. We will post the book once the payment is confirmed.',
+    postageFee: 'Postage fee',
+    postagePay: 'Pay the postage fee',
   },
   ta: {
     siteName: 'வைத்தியர் அஜித் அமரசிங்க புத்தகங்கள்',
@@ -100,6 +110,11 @@ const T = {
     orderNow: 'இப்போதே ஆர்டர் செய்யுங்கள்',
     followUs: 'புதிய நூல்கள் மற்றும் கட்டுரைகள் பற்றி அறிய எங்களைப் பின்தொடருங்கள்:',
     followInvite: 'இலங்கையின் மறைந்திருக்கும் வரலாற்றைப் பற்றி மேலும் அறிய எங்களைப் பின்தொடருங்கள்!',
+    postageSubject: 'தபால் கட்டணத்தைச் செலுத்தவும்',
+    postageBody:
+      'உங்கள் புத்தகம் பொதி செய்யப்பட்டு வெளிநாட்டுக்கு அனுப்பத் தயாராக உள்ளது. கீழே உள்ள தபால் கட்டணத்தை எங்கள் வங்கிக் கணக்கில் செலுத்தவும்: வங்கி விவரங்களைப் பார்க்கவும் ரசீதைப் பதிவேற்றவும் பொத்தானை அழுத்தவும். கட்டணம் உறுதிசெய்யப்பட்டதும் புத்தகத்தை அனுப்புவோம்.',
+    postageFee: 'தபால் கட்டணம்',
+    postagePay: 'தபால் கட்டணத்தைச் செலுத்தவும்',
   },
 } as const;
 
@@ -131,12 +146,19 @@ function customerEmail(
   order: OrderDoc,
   siteUrl: string,
   subjectKey:
-    'confirmSubject' | 'verifiedSubject' | 'packedSubject' | 'dispatchedSubject' | 'rejectedSubject',
+    | 'confirmSubject'
+    | 'verifiedSubject'
+    | 'packedSubject'
+    | 'dispatchedSubject'
+    | 'rejectedSubject'
+    | 'postageSubject',
   intro: string,
   extraRows: [string, string][] = [],
   outro = '',
   // Social links: a short line after the first paragraph, or an invitation at the end.
   follow?: 'afterIntro' | 'end',
+  /** Label of the button to the tracking page (default "Track your order"). */
+  buttonLabel?: string,
 ): EmailContent {
   const lang = order.lang;
   const t = T[lang];
@@ -162,7 +184,7 @@ function customerEmail(
   const html = layout(
     lang,
     t[subjectKey],
-    `<p>${esc(t.hello)} ${esc(order.customer.name)},</p><p>${esc(intro)}</p>${follow === 'afterIntro' ? followHtml : ''}${table(rows)}${outro ? `<p>${esc(outro)}</p>` : ''}${button(trackUrl, t.track)}${follow === 'end' ? followHtml : ''}`,
+    `<p>${esc(t.hello)} ${esc(order.customer.name)},</p><p>${esc(intro)}</p>${follow === 'afterIntro' ? followHtml : ''}${table(rows)}${outro ? `<p>${esc(outro)}</p>` : ''}${button(trackUrl, buttonLabel ?? t.track)}${follow === 'end' ? followHtml : ''}`,
     `${esc(t.siteName)} · ${esc(footer)}`,
   );
   const text = [
@@ -177,7 +199,7 @@ function customerEmail(
     ...extraRows.map(([k, v]) => `${k}: ${v}`),
     outro,
     '',
-    `${t.track}: ${trackUrl}`,
+    `${buttonLabel ?? t.track}: ${trackUrl}`,
     ...(follow === 'end' && followPlain.length ? ['', ...followPlain] : []),
     '',
     footer,
@@ -221,6 +243,48 @@ export const customerRejected = (order: OrderDoc, siteUrl: string) => {
     t.reply,
   );
 };
+
+/** Overseas orders: the postage fee is set, pay it from the tracking page. */
+export const customerPostage = (order: OrderDoc, siteUrl: string) => {
+  const t = T[order.lang];
+  return customerEmail(
+    order,
+    siteUrl,
+    'postageSubject',
+    t.postageBody,
+    [[t.postageFee, formatLKR(order.postage?.feeLKR ?? 0)]],
+    '',
+    undefined,
+    t.postagePay,
+  );
+};
+
+/** The customer uploaded the overseas postage slip (attached). */
+export function teamPostageSlip(order: OrderDoc, siteUrl: string): EmailContent {
+  const adminUrl = `${siteUrl.replace(/\/+$/, '')}/admin/#/orders/${order.orderId}`;
+  const fee = formatLKR(order.postage?.feeLKR ?? 0);
+  const rows: [string, string][] = [
+    ['Order', `<strong>${esc(order.orderId)}</strong>`],
+    ['Customer', esc(order.customer.name)],
+    ['Country', esc(order.address.country ?? '')],
+    ['Postage fee', esc(fee)],
+  ];
+  return {
+    subject: `Postage slip: ${order.orderId}`,
+    html: layout(
+      'en',
+      `Postage slip received — ${order.orderId}`,
+      `<p>The customer uploaded the postage payment slip (attached). Check it, then confirm it in the admin panel.</p>${table(rows)}${button(adminUrl, 'Open in admin')}`,
+      'Internal notification.',
+    ),
+    text: [
+      `Postage slip received: ${order.orderId}`,
+      `Customer: ${order.customer.name}, ${order.address.country ?? ''}`,
+      `Postage fee: ${fee}`,
+      adminUrl,
+    ].join('\n'),
+  };
+}
 
 /** Team emails are in English, with Sinhala book titles alongside. */
 export function teamNewOrder(order: OrderDoc, siteUrl: string): EmailContent {

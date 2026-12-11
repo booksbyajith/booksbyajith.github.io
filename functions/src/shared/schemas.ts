@@ -200,7 +200,30 @@ export const reportNotReceivedSchema = z.object({
   key: z.string().regex(/^[0-9a-f]{32}$/),
   comment: text(3, 1000),
 });
-export const getSlipUrlSchema = z.object({ orderId: orderIdSchema });
+export const getSlipUrlSchema = z.object({
+  orderId: orderIdSchema,
+  /** The order's payment slip, or the overseas postage slip. */
+  which: z.enum(['order', 'postage']).optional(),
+});
+/** Overseas postage: set (or change) the fee, confirm the customer's slip, or ask them to pay again. */
+export const updatePostageSchema = z
+  .object({
+    orderId: orderIdSchema,
+    action: z.enum(['set', 'confirm', 'reject']),
+    feeLKR: int(1, 1_000_000).optional(),
+    note: optText(300),
+  })
+  .refine((o) => o.action !== 'set' || o.feeLKR !== undefined, { message: 'fee', path: ['feeLKR'] });
+/** The customer's postage slip, from their private tracking link. */
+export const submitPostageSlipSchema = z.object({
+  orderId: orderIdSchema,
+  key: z.string().regex(/^[0-9a-f]{32}$/),
+  slip: z.object({
+    fileName: z.string().trim().min(1).max(200),
+    contentType: z.string().trim().max(100),
+    dataBase64: z.string().min(8).max(MAX_BASE64),
+  }),
+});
 /** Correcting a delivery address (the district stays the same: it decides the delivery fee). */
 export const updateOrderAddressSchema = z.object({
   orderId: orderIdSchema,

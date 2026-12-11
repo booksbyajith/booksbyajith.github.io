@@ -10,6 +10,8 @@ import {
   trackOrderSchema,
   updateBookSchema,
   updateOrderStatusSchema,
+  updatePostageSchema,
+  submitPostageSlipSchema,
   updateSettingsSchema,
 } from './schemas.js';
 
@@ -235,5 +237,31 @@ describe('engagement schemas', () => {
         consent: true,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('overseas postage', () => {
+  it('needs a whole-rupee fee to set it', () => {
+    expect(
+      updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'set', feeLKR: 6200 }).success,
+    ).toBe(true);
+    expect(updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'set' }).success).toBe(false);
+    expect(updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'set', feeLKR: 0 }).success).toBe(
+      false,
+    );
+    expect(
+      updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'set', feeLKR: 10.5 }).success,
+    ).toBe(false);
+    expect(updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'confirm' }).success).toBe(true);
+    expect(updatePostageSchema.safeParse({ orderId: 'AJ-2611-7K3Q', action: 'refund' }).success).toBe(false);
+  });
+  it('slips need the private key', () => {
+    const slip = { fileName: 'a.jpg', contentType: 'image/jpeg', dataBase64: 'AAAAAAAAAA' };
+    expect(
+      submitPostageSlipSchema.safeParse({ orderId: 'AJ-2611-7K3Q', key: 'a'.repeat(32), slip }).success,
+    ).toBe(true);
+    expect(submitPostageSlipSchema.safeParse({ orderId: 'AJ-2611-7K3Q', key: 'short', slip }).success).toBe(
+      false,
+    );
   });
 });

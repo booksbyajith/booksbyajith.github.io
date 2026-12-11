@@ -4,13 +4,24 @@ import type { Lang } from '@shared/constants';
 import TrackApp from '../islands/track/TrackApp';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { pick, useT } from '../i18n';
+import { bankLogoUrl } from '../lib/bankLogo';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const t = useT(lang);
-const dict = pick(lang, ['track.', 'status.']);
+const dict = pick(lang, [
+  'track.',
+  'status.',
+  'order.payment.',
+  'order.slip.hint',
+  'order.slip.wrongType',
+  'order.slip.tooLarge',
+  'site.copy',
+  'site.copied',
+]);
+const bankLogo = bankLogoUrl();
 ---
 
 <BaseLayout lang={lang} title={t('track.title')} description={t('track.intro')}>
@@ -23,7 +34,7 @@ const dict = pick(lang, ['track.', 'status.']);
       <span>{t('track.loading')}</span>
     </div>
     <div class="mt-6">
-      <TrackApp client:load lang={lang} dict={dict} />
+      <TrackApp client:load lang={lang} dict={dict} bankLogo={bankLogo} />
     </div>
   </section>
 </BaseLayout>

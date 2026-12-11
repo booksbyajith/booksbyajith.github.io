@@ -15,6 +15,8 @@ export { adminUpdateRecord } from './callables/adminUpdateRecord.js';
 export { anonymiseOldOrders } from './callables/anonymiseOldOrders.js';
 export { reportNotReceived } from './callables/reportNotReceived.js';
 export { sweepDeliveries } from './callables/sweepDeliveries.js';
+export { updatePostage } from './callables/updatePostage.js';
+export { submitPostageSlip } from './callables/submitPostageSlip.js';
 export { onOrderAudit } from './triggers/onOrderAudit.js';
 export {
   subscribeNewsletter,

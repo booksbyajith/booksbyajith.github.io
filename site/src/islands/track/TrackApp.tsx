@@ -1,12 +1,16 @@
 import type { Lang } from '@shared/constants';
 import { ORDER_ID_REGEX } from '@shared/constants';
 import { formatLKR } from '@shared/pricing';
-import type { OrderStatus } from '@shared/types';
+import type { OrderStatus, PublicConfig } from '@shared/types';
 import { useEffect, useState } from 'preact/hooks';
 import { formatDate } from '../../i18n/index';
 import type { I18nKey } from '../../i18n/si';
 import { call, callError } from '../../lib/firebase';
+import { prepareSlip } from '../../lib/imageCompress';
 import { myOrders, removeMyOrder, type MyOrder } from '../../lib/myOrders';
+import { fetchPublicConfig } from '../../lib/publicData';
+import { blobToBase64 } from '../../lib/slipStore';
+import { BankDetails } from '../shared/BankDetails';
 import { Field, describedBy } from '../shared/Field';
 import { makeT, type MiniDict } from '../shared/i18n';
 import { useHydrated } from '../shared/useHydrated';
@@ -20,11 +24,19 @@ interface TrackResult {
   trackingUrl: string | null;
   canReportNotReceived?: boolean;
   notReceivedAt?: number | null;
+  /** Overseas orders only, on a private tracking link, once we've set the postage fee. */
+  postage?: {
+    feeLKR: number;
+    status: 'awaiting' | 'submitted' | 'paid';
+    canUpload: boolean;
+    paymentRef: string;
+  } | null;
 }
 
 interface Props {
   lang: Lang;
   dict: MiniDict;
+  bankLogo?: string;
 }
 
 const FLOW: OrderStatus[] = [
@@ -115,6 +127,129 @@ function NotReceived({
   );
 }
 
+/** Overseas orders: the postage fee, where to pay it and a place to upload the slip. */
+function Postage({
+  t,
+  orderId,
+  trackKey,
+  postage,
+  bankLogo,
+  onUploaded,
+}: {
+  t: ReturnType<typeof makeT>;
+  orderId: string;
+  trackKey: string;
+  postage: NonNullable<TrackResult['postage']>;
+  bankLogo?: string;
+  onUploaded: () => void;
+}) {
+  const [config, setConfig] = useState<PublicConfig | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<I18nKey | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const needsBank = postage.status === 'awaiting' && postage.canUpload;
+  useEffect(() => {
+    if (needsBank) void fetchPublicConfig().then(setConfig);
+  }, [needsBank]);
+
+  if (postage.status === 'paid')
+    return (
+      <p class="card mt-4 p-4 font-semibold text-success" data-testid="postage" data-postage-status="paid">
+        ✓ {t('track.postage.paid', { fee: formatLKR(postage.feeLKR) })}
+      </p>
+    );
+  if (!postage.canUpload) return null;
+
+  const upload = async (e: Event) => {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    setMsg(null);
+    setBusy(true);
+    try {
+      const r = await prepareSlip(file);
+      if (!r.ok) {
+        setMsg(r.reason === 'type' ? 'order.slip.wrongType' : 'order.slip.tooLarge');
+        return;
+      }
+      await call('submitPostageSlip', {
+        orderId,
+        key: trackKey,
+        slip: { fileName: file.name, contentType: r.type, dataBase64: await blobToBase64(r.file) },
+      });
+      setReplacing(false);
+      onUploaded();
+    } catch {
+      setMsg('track.postage.error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const uploader = (
+    <div class="mt-4">
+      <label class="btn-primary cursor-pointer" aria-disabled={busy}>
+        {busy ? t('track.postage.uploading') : `⬆ ${t('track.postage.upload')}`}
+        <input
+          type="file"
+          class="sr-only"
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          disabled={busy}
+          onChange={upload}
+          data-testid="postage-file"
+        />
+      </label>
+      <p class="mt-1 text-sm text-ink-soft">{t('order.slip.hint')}</p>
+      {msg && (
+        <p class="field-error" role="alert" data-testid="postage-error">
+          {t(msg)}
+        </p>
+      )}
+    </div>
+  );
+
+  return (
+    <div class="card mt-4 p-4" data-testid="postage" data-postage-status={postage.status}>
+      <h2 class="font-sans text-lg font-semibold">{t('track.postage.title')}</h2>
+      {postage.status === 'submitted' ? (
+        <>
+          <p class="mt-2" role="status" data-testid="postage-submitted">
+            ✓ {t('track.postage.submitted')}
+          </p>
+          {replacing ? (
+            uploader
+          ) : (
+            <button type="button" class="btn-quiet mt-2 text-sm" onClick={() => setReplacing(true)}>
+              {t('track.postage.replace')}
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <p class="mt-2">{t('track.postage.awaiting', { fee: formatLKR(postage.feeLKR) })}</p>
+          <p class="mt-2 text-2xl font-bold" data-testid="postage-fee">
+            {formatLKR(postage.feeLKR)}
+          </p>
+          {config && (
+            <div class="mt-3">
+              <BankDetails
+                bank={config.bank}
+                reference={postage.paymentRef}
+                amountLKR={postage.feeLKR}
+                t={t}
+                bankLogo={bankLogo}
+                id="postage-bank"
+              />
+            </div>
+          )}
+          {uploader}
+        </>
+      )}
+    </div>
+  );
+}
+
 function TrackLoading({ label }: { label: string }) {
   return (
     <div class="card mt-6 flex items-center gap-3 p-5" role="status" data-testid="track-loading">
@@ -124,7 +259,7 @@ function TrackLoading({ label }: { label: string }) {
   );
 }
 
-export default function TrackApp({ lang, dict }: Props) {
+export default function TrackApp({ lang, dict, bankLogo }: Props) {
   const t = makeT(dict);
   const [orderId, setOrderId] = useState('');
   const [last4, setLast4] = useState('');
@@ -148,15 +283,15 @@ export default function TrackApp({ lang, dict }: Props) {
   const hydrated = useHydrated();
 
   /** Look up by phone digits, or by the private key from a tracking link. */
-  const lookup = async (id: string, digits: string, key?: string) => {
+  const lookup = async (id: string, digits: string, key?: string, quiet = false) => {
     const oid = id.trim().toUpperCase();
     if (!ORDER_ID_REGEX.test(oid) || (!key && !/^\d{4}$/.test(digits.trim()))) {
       setError('track.notFound');
       return;
     }
-    setBusy(true);
+    setBusy(!quiet);
     setError(null);
-    setResult(null);
+    if (!quiet) setResult(null);
     setUsedKey(key ?? null);
     try {
       setResult(
@@ -329,6 +464,16 @@ export default function TrackApp({ lang, dict }: Props) {
               </p>
             )}
           </section>
+        )}
+        {result?.postage && usedKey && (
+          <Postage
+            t={t}
+            orderId={result.orderId}
+            trackKey={usedKey}
+            postage={result.postage}
+            bankLogo={bankLogo}
+            onUploaded={() => void lookup(result.orderId, '', usedKey, true)}
+          />
         )}
         {result?.canReportNotReceived && usedKey && (
           <NotReceived

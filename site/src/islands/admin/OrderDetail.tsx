@@ -9,6 +9,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { I18nKey } from '../../i18n/si';
 import { call, callError } from '../../lib/firebase';
 import { adminFirebase, ms, type Ts } from './fb';
+import { PostagePanel } from './PostagePanel';
 import { Section, fmtDate, useAdmin, useT } from './ui';
 
 const ACTION: Record<OrderStatus, I18nKey> = {
@@ -339,6 +340,11 @@ export function OrderDetail({ orderId }: { orderId: string }) {
         </div>
         {pending === 'dispatched' && (
           <div class="mt-4 grid gap-3 md:grid-cols-3" data-testid="dispatch-form">
+            {order.address.districtId === OVERSEAS && order.postage?.status !== 'paid' && (
+              <p class="rounded bg-warn-bg p-2 text-sm md:col-span-3" data-testid="postage-unpaid-warning">
+                ⚠ {t('admin.postage.unpaidWarning')}
+              </p>
+            )}
             <div>
               <label class="field-label text-sm" for="d-courier">
                 {t('admin.field.courier')}
@@ -435,6 +441,8 @@ export function OrderDetail({ orderId }: { orderId: string }) {
           </p>
         )}
       </Section>
+
+      {order.address.districtId === OVERSEAS && <PostagePanel orderId={orderId} order={order} />}
 
       <div class="grid gap-x-6 lg:grid-cols-2">
         <Section title={t('admin.order.customer')}>

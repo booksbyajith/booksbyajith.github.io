@@ -4,8 +4,10 @@ import {
   customerConfirmation,
   customerDispatched,
   customerRejected,
+  customerPostage,
   customerVerified,
   teamEnquiry,
+  teamPostageSlip,
   teamNewOrder,
 } from './emailTemplates.js';
 import { testOrder } from './testOrder.fixture.js';
@@ -78,5 +80,29 @@ describe('email templates', () => {
     ).toContain('Test Library');
     const b = backInStock({ si: 'පොත', en: 'Book' }, 'finding-sinhabahu', 'en', site);
     expect(b.text).toContain(`${site}/en/order/?book=finding-sinhabahu`);
+  });
+});
+
+describe('overseas postage emails', () => {
+  it.each(['si', 'en', 'ta'] as const)('customer email shows the fee and a pay button (%s)', (lang) => {
+    const o = testOrder({
+      lang,
+      trackKey: 'k'.repeat(32),
+      postage: { feeLKR: 6200, status: 'awaiting', setAt: null, slip: null, paidAt: null },
+    });
+    const e = customerPostage(o, site);
+    expect(e.subject).toContain('AJ-2611-7K3Q');
+    expect(e.html).toContain('Rs. 6,200');
+    expect(e.text).toContain('Rs. 6,200');
+    expect(e.html).toContain('k'.repeat(32));
+  });
+  it('team email names the order and fee', () => {
+    const o = testOrder({
+      postage: { feeLKR: 6200, status: 'submitted', setAt: null, slip: null, paidAt: null },
+    });
+    const e = teamPostageSlip(o, site);
+    expect(e.subject).toBe('Postage slip: AJ-2611-7K3Q');
+    expect(e.text).toContain('Rs. 6,200');
+    expect(e.html).toContain('/admin/#/orders/AJ-2611-7K3Q');
   });
 });

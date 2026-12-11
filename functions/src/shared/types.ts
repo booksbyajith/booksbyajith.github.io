@@ -135,6 +135,17 @@ export interface OrderItem {
   preorder: boolean;
 }
 
+export type PostageStatus = 'awaiting' | 'submitted' | 'paid';
+
+export interface Postage {
+  feeLKR: number;
+  /** awaiting: fee set, no slip yet · submitted: slip uploaded, to be checked · paid: confirmed. */
+  status: PostageStatus;
+  setAt: Ts;
+  slip: { path: string; contentType: string; sizeBytes: number; sha256: string; at: Ts } | null;
+  paidAt: Ts | null;
+}
+
 export interface OrderDoc {
   orderId: string;
   status: OrderStatus;
@@ -187,6 +198,8 @@ export interface OrderDoc {
   notReceived?: { open: boolean; comment: string; at: Ts; count: number } | null;
   /** Set by "undo posting": the customer was already told it was posted, so posting again is silent. */
   postedBefore?: boolean;
+  /** Overseas orders: postage is paid separately, once the book is packed and weighed. */
+  postage?: Postage | null;
   stockReserved: boolean;
   search: string[];
 }
@@ -199,7 +212,11 @@ export type AuditType =
   | 'address'
   | 'not_received'
   | 'not_received_resolved'
-  | 'status_revert';
+  | 'status_revert'
+  | 'postage_fee'
+  | 'postage_slip'
+  | 'postage_paid'
+  | 'postage_rejected';
 
 export interface AuditEvent {
   type: AuditType;

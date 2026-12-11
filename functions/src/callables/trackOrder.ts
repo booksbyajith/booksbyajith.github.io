@@ -1,7 +1,9 @@
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { HASH_SALT, PUBLIC_CALLABLE, corsOrigins } from '../options.js';
 import { trackOrderSchema } from '../shared/schemas.js';
-import type { OrderDoc, OrderStatus } from '../shared/types.js';
+import { OVERSEAS } from '../shared/districts.js';
+import { paymentRef } from '../shared/orderRef.js';
+import type { OrderDoc, OrderStatus, PostageStatus } from '../shared/types.js';
 import { Timestamp, db } from '../lib/admin.js';
 import { fail } from '../lib/errors.js';
 import { clientIp, parse, requireAppCheck } from '../lib/guard.js';
@@ -19,6 +21,8 @@ export interface TrackOrderResult {
   /** Only for the private tracking link: whether "not received" can be reported, and when it was. */
   canReportNotReceived: boolean;
   notReceivedAt: number | null;
+  /** Overseas orders, private link only: the postage fee to pay (and whether a slip can be sent). */
+  postage: { feeLKR: number; status: PostageStatus; canUpload: boolean; paymentRef: string } | null;
 }
 
 const FAIL_WINDOW = 3600;
@@ -60,6 +64,15 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
     // Only once it counts as delivered (4 working days after posting).
     canReportNotReceived: viaKey && current.status === 'delivered',
     notReceivedAt: viaKey && open ? toMillis(open.at) : null,
+    postage:
+      viaKey && current.address.districtId === OVERSEAS && current.postage
+        ? {
+            feeLKR: current.postage.feeLKR,
+            status: current.postage.status,
+            canUpload: current.status === 'packed' && current.postage.status !== 'paid',
+            paymentRef: paymentRef(current.orderId),
+          }
+        : null,
   };
 }
 

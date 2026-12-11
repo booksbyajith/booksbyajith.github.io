@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { db, outbox, resetAll, waitFor } from '../helpers/emulator.js';
 import { adminLogin, makeUser } from './adminHelpers.js';
+import { jpg } from '../helpers/files.js';
 import { CUSTOMER, placeOrder } from './orderHelpers.js';
 
 test.beforeEach(async () => {
@@ -267,4 +268,100 @@ test('posted orders become delivered after 4 working days; the customer can repo
   await expect(again.locator('[data-testid="track-status"]')).toContainText('ඇසුරුම්');
   await expect(again.locator('[data-testid="nr-open"]')).toHaveCount(0);
   await again.close();
+});
+
+test('overseas orders pay the postage fee from the tracking link once packed', async ({ page, browser }) => {
+  const orderId = await placeOrder(page);
+  const link = (await page.locator(`a[href*="track/#${orderId}/"]`).first().getAttribute('href'))!;
+  const key = link.split(`#${orderId}/`)[1];
+  const base = { baseURL: test.info().project.use.baseURL };
+  const now = Timestamp.now();
+  // An overseas order, packed and waiting for its postage fee.
+  await db.doc(`orders/${orderId}`).update({
+    'address.districtId': 'overseas',
+    'address.country': 'Australia',
+    status: 'packed',
+    statusHistory: FieldValue.arrayUnion({ status: 'packed', at: now }),
+  });
+
+  // Before a fee is set, the tracking link shows nothing to pay.
+  const customer = await browser.newPage(base);
+  await customer.goto(`track/#${orderId}/${key}`);
+  await expect(customer.locator('[data-testid="track-status"]')).toBeVisible();
+  await expect(customer.locator('[data-testid="postage"]')).toHaveCount(0);
+
+  // The admin sets the fee; a WhatsApp message opens and the customer is emailed.
+  await makeUser('admin@example.com', true);
+  const admin = await browser.newPage(base);
+  await adminLogin(admin);
+  await admin.goto(`admin/#/orders/${orderId}`);
+  await expect(admin.locator('[data-testid="admin-postage"]')).toHaveAttribute('data-postage-status', 'none');
+  await admin.fill('[data-testid="postage-fee-input"]', '3,250');
+  await Promise.all([admin.context().waitForEvent('page'), admin.click('[data-testid="postage-set"]')]);
+  await expect(admin.locator('[data-testid="admin-postage"]')).toHaveAttribute(
+    'data-postage-status',
+    'awaiting',
+  );
+  await expect(admin.locator('[data-testid="postage-wa-link"]')).toHaveAttribute('href', /wa\.me/);
+  const mail = await waitFor(async () => {
+    const m = await outbox((d) => d.meta?.orderId === orderId && d.meta?.event === 'postage_fee');
+    return m.length ? m : null;
+  });
+  expect(JSON.stringify(mail[0])).toContain('3,250');
+  // Posting before the fee is paid shows a warning.
+  await admin.click('[data-action-to="dispatched"]');
+  await expect(admin.locator('[data-testid="postage-unpaid-warning"]')).toBeVisible();
+  await admin.reload();
+
+  // The customer sees the fee and the bank account, and uploads the postage slip.
+  await customer.reload();
+  await expect(customer.locator('[data-testid="postage"]')).toHaveAttribute(
+    'data-postage-status',
+    'awaiting',
+  );
+  await expect(customer.locator('[data-testid="postage-fee"]')).toContainText('3,250');
+  await expect(customer.locator('#postage-bank-h')).toBeVisible();
+  await customer
+    .locator('[data-testid="postage-file"]')
+    .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') });
+  await expect(customer.locator('[data-testid="postage-error"]')).toBeVisible();
+  await customer
+    .locator('[data-testid="postage-file"]')
+    .setInputFiles({ name: 'postage.jpg', mimeType: 'image/jpeg', buffer: await jpg(200, 300) });
+  await expect(customer.locator('[data-testid="postage-submitted"]')).toBeVisible();
+  const team = await waitFor(async () => {
+    const m = await outbox((d) => d.meta?.orderId === orderId && d.meta?.event === 'postage_slip');
+    return m.length ? m : null;
+  });
+  expect(team.length).toBeGreaterThan(0);
+
+  // The admin checks the slip and confirms it.
+  await expect(admin.locator('[data-testid="admin-postage"]')).toHaveAttribute(
+    'data-postage-status',
+    'submitted',
+  );
+  await admin.click('[data-testid="postage-view-slip"]');
+  await expect(admin.locator('[data-testid="postage-slip-image"]')).toBeVisible();
+  await admin.click('[data-testid="postage-confirm"]');
+  await expect(admin.locator('[data-testid="admin-postage"]')).toHaveAttribute('data-postage-status', 'paid');
+  await admin.click('[data-action-to="dispatched"]');
+  await expect(admin.locator('[data-testid="postage-unpaid-warning"]')).toHaveCount(0);
+  await admin.close();
+
+  await customer.reload();
+  await expect(customer.locator('[data-testid="postage"]')).toHaveAttribute('data-postage-status', 'paid');
+  await expect(customer.locator('[data-testid="postage-file"]')).toHaveCount(0);
+  await customer.close();
+});
+
+test('local orders have no postage fee', async ({ page, browser }) => {
+  const orderId = await placeOrder(page);
+  await db.doc(`orders/${orderId}`).update({ status: 'packed' });
+  await makeUser('admin@example.com', true);
+  const admin = await browser.newPage({ baseURL: test.info().project.use.baseURL });
+  await adminLogin(admin);
+  await admin.goto(`admin/#/orders/${orderId}`);
+  await expect(admin.locator('[data-testid="detail-status"]')).toBeVisible();
+  await expect(admin.locator('[data-testid="admin-postage"]')).toHaveCount(0);
+  await admin.close();
 });
