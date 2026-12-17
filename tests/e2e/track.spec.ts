@@ -355,6 +355,16 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
 
   await customer.reload();
   await expect(customer.locator('[data-testid="postage"]')).toHaveAttribute('data-postage-status', 'paid');
+  // A fee set before the other currencies were added gets them when the link is opened.
+  await db
+    .doc(`orders/${orderId}`)
+    .update({ 'postage.fx': FieldValue.delete(), 'postage.status': 'awaiting' });
+  await customer.reload();
+  await expect(customer.locator('[data-testid="postage-fx"]')).toHaveText('≈ USD 10.73 · ≈ AUD 16.25');
+  expect((await db.doc(`orders/${orderId}`).get()).get('postage.fx.usd')).toBe(10.73);
+  await db.doc(`orders/${orderId}`).update({ 'postage.status': 'paid' });
+  await customer.reload();
+  await expect(customer.locator('[data-testid="postage"]')).toHaveAttribute('data-postage-status', 'paid');
   await expect(customer.locator('[data-testid="postage-file"]')).toHaveCount(0);
   await customer.close();
 });

@@ -1,4 +1,5 @@
-import { fxText } from '../shared/currency.js';
+import { convertFee, fxText } from '../shared/currency.js';
+import { lkrRates } from '../lib/fxRates.js';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { HASH_SALT, PUBLIC_CALLABLE, corsOrigins } from '../options.js';
 import { trackOrderSchema } from '../shared/schemas.js';
@@ -64,6 +65,20 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
   if (isDeliveryDue(order) && (await deliverIfDue(order.orderId)))
     current = (await snap.ref.get()).data() as OrderDoc;
   const viaKey = !!input.key;
+  // Fees set before amounts in other currencies were added: work them out once, at today's rate.
+  if (
+    viaKey &&
+    current.address.districtId === OVERSEAS &&
+    current.postage &&
+    current.postage.fx === undefined
+  ) {
+    const rates = await lkrRates();
+    if (rates) {
+      const fx = convertFee(current.postage.feeLKR, rates, current.address.country);
+      await snap.ref.update({ 'postage.fx': fx });
+      current = { ...current, postage: { ...current.postage, fx } };
+    }
+  }
   const open = current.notReceived?.open ? current.notReceived : null;
 
   return {
