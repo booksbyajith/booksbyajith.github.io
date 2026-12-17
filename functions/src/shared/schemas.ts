@@ -214,6 +214,15 @@ export const updatePostageSchema = z
     /** The fee in US dollars and the customer's currency, typed by the team (else worked out). */
     usd: z.number().positive().max(100_000).optional(),
     local: z.number().positive().max(100_000_000).optional(),
+    /** How the FedEx price was worked out (kept with the fee). */
+    quote: z
+      .object({
+        zone: z.string().regex(/^[A-M]$/),
+        chargedKg: z.number().positive().max(1000),
+        pak: z.boolean(),
+        fuelPct: z.number().min(0).max(100),
+      })
+      .optional(),
     note: optText(300),
   })
   .refine((o) => o.action !== 'set' || o.feeLKR !== undefined, { message: 'fee', path: ['feeLKR'] });

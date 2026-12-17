@@ -369,7 +369,7 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
   await customer.close();
 });
 
-test('the team can type the exact postage fee in US dollars and the customer currency', async ({
+test('the FedEx calculator prices overseas postage in US dollars, rupees and the local currency', async ({
   page,
   browser,
 }) => {
@@ -387,17 +387,33 @@ test('the team can type the exact postage fee in US dollars and the customer cur
   const admin = await browser.newPage(base);
   await adminLogin(admin);
   await admin.goto(`admin/#/orders/${orderId}`);
-  await admin.fill('[data-testid="postage-fee-input"]', '14816');
-  await admin.fill('[data-testid="postage-usd-input"]', '50');
+  // New Zealand is FedEx zone C; a 1.4 kg Pak is charged as 1.5 kg: USD 43.73 (rate card).
+  await expect(admin.locator('[data-testid="postage-calc"]')).toContainText('C');
+  await admin.fill('[data-testid="postage-fuel-input"]', '0');
+  await admin.fill('[data-testid="postage-weight-input"]', '1.4');
+  await expect(admin.locator('[data-testid="postage-quote"]')).toContainText('USD 43.73');
+  await expect(admin.locator('[data-testid="postage-usd-input"]')).toHaveValue('43.73');
+  // Emulator rates: 1 LKR = 0.0033 USD, 0.0057 NZD.
+  await expect(admin.locator('[data-testid="postage-fee-input"]')).toHaveValue('13252');
   await expect(admin.locator('label[for="postage-local"]')).toHaveText('NZD');
-  await admin.fill('[data-testid="postage-local-input"]', '85.50');
+  await expect(admin.locator('[data-testid="postage-local-input"]')).toHaveValue('75.53');
   await Promise.all([admin.context().waitForEvent('page'), admin.click('[data-testid="postage-set"]')]);
-  await expect(admin.locator('[data-testid="admin-postage-fx"]')).toContainText('USD 50.00 · NZD 85.50');
-  await expect(admin.locator('[data-testid="postage-wa-link"]')).toHaveAttribute('href', /USD%2050\.00/);
+  await expect(admin.locator('[data-testid="admin-postage-fx"]')).toContainText('≈ NZD 75.53');
+  await expect(admin.locator('[data-testid="admin-postage-fx"]')).toContainText('FedEx C · 1.5 kg Pak');
+  await expect(admin.locator('[data-testid="postage-wa-link"]')).toHaveAttribute(
+    'href',
+    /USD%2043\.73%20\(Rs\.%2013%2C252/,
+  );
+  const saved = (await db.doc(`orders/${orderId}`).get()).get('postage');
+  expect(saved.feeLKR).toBe(13252);
+  expect(saved.fx).toMatchObject({ usd: 43.73, usdExact: true, localExact: false });
   await admin.close();
+
   const customer = await browser.newPage(base);
   await customer.goto(`track/#${orderId}/${key}`);
-  await expect(customer.locator('[data-testid="postage-fx"]')).toHaveText('USD 50.00 · NZD 85.50');
+  await expect(customer.locator('[data-testid="postage-usd"]')).toHaveText('USD 43.73');
+  await expect(customer.locator('[data-testid="postage-fee"]')).toContainText('Rs. 13,252');
+  await expect(customer.locator('[data-testid="postage-local"]')).toHaveText('≈ NZD 75.53');
   await customer.close();
 });
 

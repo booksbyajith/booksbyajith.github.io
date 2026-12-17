@@ -32,6 +32,8 @@ interface TrackResult {
     paymentRef: string;
     fx: string;
     fxExact?: boolean;
+    usd?: string | null;
+    local?: string;
     country: string | null;
   } | null;
 }
@@ -167,7 +169,10 @@ function Postage({
   if (postage.status === 'paid')
     return (
       <p class="card mt-4 p-4 font-semibold text-success" data-testid="postage" data-postage-status="paid">
-        ✓ {t('track.postage.paid', { fee: formatLKR(fee) })}
+        ✓{' '}
+        {t('track.postage.paid', {
+          fee: postage.usd ? `${postage.usd} (${formatLKR(fee)})` : formatLKR(fee),
+        })}
       </p>
     );
   if (!postage.canUpload) return null;
@@ -239,20 +244,42 @@ function Postage({
         </>
       ) : (
         <>
-          <p class="mt-2">{t('track.postage.awaiting', { fee: formatLKR(fee) })}</p>
-          <p class="mt-2 text-2xl font-bold" data-testid="postage-fee">
-            {formatLKR(fee)}
-          </p>
-          {postage.fx && (
+          {postage.usd ? (
             <>
-              <p class="text-lg font-semibold" data-testid="postage-fx">
-                {postage.fx}
+              <p class="mt-2">{t('track.postage.awaitingUsd', { usd: postage.usd, fee: formatLKR(fee) })}</p>
+              <p class="mt-2 text-2xl font-bold" data-testid="postage-usd">
+                {postage.usd}
               </p>
+              <p class="text-lg font-semibold" data-testid="postage-fee">
+                = {formatLKR(fee)}
+              </p>
+              {postage.local && (
+                <p class="text-lg" data-testid="postage-local">
+                  {postage.local}
+                </p>
+              )}
               <p class="mt-1 text-sm text-ink-soft">
-                {t(postage.fxExact ? 'track.postage.fxExactNote' : 'track.postage.fxNote', {
-                  country: postage.country ?? '',
-                })}
+                {t('track.postage.usdNote', { country: postage.country ?? '' })}
               </p>
+            </>
+          ) : (
+            <>
+              <p class="mt-2">{t('track.postage.awaiting', { fee: formatLKR(fee) })}</p>
+              <p class="mt-2 text-2xl font-bold" data-testid="postage-fee">
+                {formatLKR(fee)}
+              </p>
+              {postage.fx && (
+                <>
+                  <p class="text-lg font-semibold" data-testid="postage-fx">
+                    {postage.fx}
+                  </p>
+                  <p class="mt-1 text-sm text-ink-soft">
+                    {t(postage.fxExact ? 'track.postage.fxExactNote' : 'track.postage.fxNote', {
+                      country: postage.country ?? '',
+                    })}
+                  </p>
+                </>
+              )}
             </>
           )}
           {config && (

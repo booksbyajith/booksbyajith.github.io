@@ -1,4 +1,4 @@
-import { convertFee, fxText } from '../shared/currency.js';
+import { convertFee, fxText, localText, usdText } from '../shared/currency.js';
 import { lkrRates } from '../lib/fxRates.js';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { HASH_SALT, PUBLIC_CALLABLE, corsOrigins } from '../options.js';
@@ -36,6 +36,10 @@ export interface TrackOrderResult {
     fx: string;
     /** The amounts were typed in by the team, not worked out at a rate. */
     fxExact: boolean;
+    /** "USD 43.73" when the fee is priced in dollars (FedEx), else null. */
+    usd: string | null;
+    /** "≈ NZD 75.80" (with usd only). */
+    local: string;
     country: string | null;
   } | null;
 }
@@ -102,6 +106,8 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
             paymentRef: paymentRef(current.orderId),
             fx: fxText(current.postage.fx),
             fxExact: !!current.postage.fx?.exact,
+            usd: usdText(current.postage.fx),
+            local: localText(current.postage.fx),
             country: current.address.country ?? null,
           }
         : viaKey && current.address.districtId === OVERSEAS && current.status === 'packed'
@@ -112,6 +118,8 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
               paymentRef: paymentRef(current.orderId),
               fx: '',
               fxExact: false,
+              usd: null,
+              local: '',
               country: current.address.country ?? null,
             }
           : null,

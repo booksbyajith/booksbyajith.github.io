@@ -344,6 +344,10 @@ export const en: Dict = {
     'Approximate, at the exchange rate on the day the fee was set ({country}). Please transfer the rupee amount; your bank works out the exact amount and may add its own charges.',
   'track.postage.fxExactNote':
     'The same fee from {country}. Please make sure the transfer reaches us as the rupee amount; your bank may add its own charges.',
+  'track.postage.awaitingUsd':
+    'Your books are packed. The FedEx postage to your country is {usd}. Please pay it in rupees ({fee}) to the account below and upload the slip here.',
+  'track.postage.usdNote':
+    "The rupee amount is at today's exchange rate; the {country} amount is approximate. Please make sure the transfer reaches us as the rupee amount; your bank may add its own charges.",
   'track.postage.awaiting':
     'Your books are packed. To post them overseas, please pay the postage fee of {fee} to the account below and upload the slip here.',
   'track.postage.upload': 'Upload postage slip',
@@ -461,6 +465,15 @@ export const en: Dict = {
   'admin.postage.title': 'Postage (overseas)',
   'admin.postage.none': 'No postage fee set yet. Enter the fee to ask the customer to pay it.',
   'admin.postage.optional': 'optional',
+  'admin.postage.calc': 'FedEx calculator',
+  'admin.postage.zone': 'zone {zone}',
+  'admin.postage.noZone': "This country isn't on the FedEx rate card. Type the USD price below.",
+  'admin.postage.weight': 'Parcel weight (kg)',
+  'admin.postage.fuel': 'Fuel surcharge %',
+  'admin.postage.pak': 'FedEx Pak (up to 2.5 kg)',
+  'admin.postage.box': 'box',
+  'admin.postage.quote': '{kg} kg {kind}: USD {base} + fuel = USD {usd}',
+  'admin.postage.noRates': "Today's exchange rates couldn't be loaded: type the rupee amount yourself.",
   'admin.postage.fee': 'Postage fee (Rs.)',
   'admin.postage.feeInvalid': 'Enter the fee in rupees (whole number).',
   'admin.postage.set': 'Set postage fee',

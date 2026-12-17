@@ -9,19 +9,27 @@ import { parse, requireAdmin, requireAppCheck } from '../lib/guard.js';
 import { log } from '../lib/log.js';
 import { lkrRates } from '../lib/fxRates.js';
 import { postageMessage } from '../lib/messages.js';
-import { convertFee, currencyForCountry, type PostageFx } from '../shared/currency.js';
+import { convertFee, currencyForCountry, usdToLocal, type PostageFx } from '../shared/currency.js';
 
-/** Amounts the team typed in: US dollars, and the customer's currency (when it isn't dollars). */
+/**
+ * Amounts from the team: US dollars (the FedEx price, the actual cost) and the customer's currency.
+ * A missing local amount is worked out from the dollars at the day's rate.
+ */
 function typedFx(
   usd: number | undefined,
   local: number | undefined,
   country: string | null | undefined,
+  rates: Record<string, number> | null,
+  quote: PostageFx['quote'],
 ): PostageFx {
   const cur = currencyForCountry(country);
+  const typedLocal = local !== undefined && cur && cur !== 'USD' ? { currency: cur, amount: local } : null;
   return {
     usd: usd ?? null,
-    local: local !== undefined && cur && cur !== 'USD' ? { currency: cur, amount: local } : null,
-    exact: true,
+    local: typedLocal ?? (usd !== undefined && rates ? usdToLocal(usd, rates, country) : null),
+    usdExact: usd !== undefined,
+    localExact: !!typedLocal,
+    quote: quote ?? null,
   };
 }
 
@@ -45,7 +53,8 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
   let oldSlipPath: string | null = null;
   // Today's rates, fetched before the transaction (which may run more than once).
   const typed = input.usd !== undefined || input.local !== undefined;
-  const rates = input.action === 'set' && !typed ? await lkrRates() : null;
+  // Today's rates, for amounts the team didn't give (fetched before the transaction, which may rerun).
+  const rates = input.action === 'set' && input.local === undefined ? await lkrRates() : null;
 
   const order = await db().runTransaction(async (tx) => {
     const order = (await tx.get(ref)).data() as OrderDoc | undefined;
@@ -67,7 +76,7 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
         slip: null,
         paidAt: null,
         fx: typed
-          ? typedFx(input.usd, input.local, order.address.country)
+          ? typedFx(input.usd, input.local, order.address.country, rates, input.quote)
           : rates
             ? convertFee(input.feeLKR!, rates, order.address.country)
             : null,
