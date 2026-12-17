@@ -31,6 +31,7 @@ interface TrackResult {
     canUpload: boolean;
     paymentRef: string;
     fx: string;
+    fxExact?: boolean;
     country: string | null;
   } | null;
 }
@@ -248,7 +249,9 @@ function Postage({
                 {postage.fx}
               </p>
               <p class="mt-1 text-sm text-ink-soft">
-                {t('track.postage.fxNote', { country: postage.country ?? '' })}
+                {t(postage.fxExact ? 'track.postage.fxExactNote' : 'track.postage.fxNote', {
+                  country: postage.country ?? '',
+                })}
               </p>
             </>
           )}

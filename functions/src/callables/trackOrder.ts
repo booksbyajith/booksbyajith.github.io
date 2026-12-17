@@ -34,6 +34,8 @@ export interface TrackOrderResult {
     paymentRef: string;
     /** "≈ USD 10.73 · ≈ NZD 18.53" at the rate on the day the fee was set ('' without rates). */
     fx: string;
+    /** The amounts were typed in by the team, not worked out at a rate. */
+    fxExact: boolean;
     country: string | null;
   } | null;
 }
@@ -99,6 +101,7 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
             canUpload: current.status === 'packed' && current.postage.status !== 'paid',
             paymentRef: paymentRef(current.orderId),
             fx: fxText(current.postage.fx),
+            fxExact: !!current.postage.fx?.exact,
             country: current.address.country ?? null,
           }
         : viaKey && current.address.districtId === OVERSEAS && current.status === 'packed'
@@ -108,6 +111,7 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
               canUpload: false,
               paymentRef: paymentRef(current.orderId),
               fx: '',
+              fxExact: false,
               country: current.address.country ?? null,
             }
           : null,

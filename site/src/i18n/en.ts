@@ -342,6 +342,8 @@ export const en: Dict = {
     "Your books are packed. We're working out the postage to your country and will send you the fee on WhatsApp soon. You can then pay it right here.",
   'track.postage.fxNote':
     'Approximate, at the exchange rate on the day the fee was set ({country}). Please transfer the rupee amount; your bank works out the exact amount and may add its own charges.',
+  'track.postage.fxExactNote':
+    'The same fee from {country}. Please make sure the transfer reaches us as the rupee amount; your bank may add its own charges.',
   'track.postage.awaiting':
     'Your books are packed. To post them overseas, please pay the postage fee of {fee} to the account below and upload the slip here.',
   'track.postage.upload': 'Upload postage slip',
@@ -458,6 +460,7 @@ export const en: Dict = {
   'admin.slipError': 'The bank slip could not be loaded. Please try again.',
   'admin.postage.title': 'Postage (overseas)',
   'admin.postage.none': 'No postage fee set yet. Enter the fee to ask the customer to pay it.',
+  'admin.postage.optional': 'optional',
   'admin.postage.fee': 'Postage fee (Rs.)',
   'admin.postage.feeInvalid': 'Enter the fee in rupees (whole number).',
   'admin.postage.set': 'Set postage fee',

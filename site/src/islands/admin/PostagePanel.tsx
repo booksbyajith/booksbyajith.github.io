@@ -1,4 +1,4 @@
-import { fxText } from '@shared/currency';
+import { currencyForCountry, fxText } from '@shared/currency';
 import { formatLKR } from '@shared/pricing';
 import type { OrderDoc } from '@shared/types';
 import { useState } from 'preact/hooks';
@@ -15,6 +15,11 @@ export function PostagePanel({ orderId, order }: { orderId: string; order: Order
   const { lang } = useAdmin();
   const p = order.postage ?? null;
   const [fee, setFee] = useState(p ? String(p.feeLKR) : '');
+  // Optional: the same fee in US dollars and the customer's own currency, shown to them as typed.
+  const localCur = currencyForCountry(order.address.country);
+  const showLocal = !!localCur && localCur !== 'USD';
+  const [usd, setUsd] = useState(p?.fx?.exact && p.fx.usd !== null ? String(p.fx.usd) : '');
+  const [local, setLocal] = useState(p?.fx?.exact && p.fx.local ? String(p.fx.local.amount) : '');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -28,6 +33,15 @@ export function PostagePanel({ orderId, order }: { orderId: string; order: Order
       const n = Number(fee.replace(/[,\s]/g, ''));
       if (!Number.isInteger(n) || n < 1) return setErr(t('admin.postage.feeInvalid'));
       data.feeLKR = n;
+      for (const [k, v] of [
+        ['usd', usd],
+        ['local', showLocal ? local : ''],
+      ] as const) {
+        if (!v.trim()) continue;
+        const x = Number(v.replace(/[,\s]/g, ''));
+        if (!(x > 0)) return setErr(t('admin.postage.feeInvalid'));
+        data[k] = x;
+      }
     }
     if (action === 'confirm' && !window.confirm(t('admin.postage.confirmPaid'))) return;
     if (action === 'reject') {
@@ -124,6 +138,38 @@ export function PostagePanel({ orderId, order }: { orderId: string; order: Order
                 data-testid="postage-fee-input"
               />
             </div>
+            <div>
+              <label class="field-label text-sm" for="postage-usd">
+                USD
+              </label>
+              <input
+                id="postage-usd"
+                class="field-input w-28"
+                inputMode="decimal"
+                value={usd}
+                placeholder={t('admin.postage.optional')}
+                onInput={(e) => setUsd((e.currentTarget as HTMLInputElement).value.replace(/[^\d.,]/g, ''))}
+                data-testid="postage-usd-input"
+              />
+            </div>
+            {showLocal && (
+              <div>
+                <label class="field-label text-sm" for="postage-local">
+                  {localCur}
+                </label>
+                <input
+                  id="postage-local"
+                  class="field-input w-28"
+                  inputMode="decimal"
+                  value={local}
+                  placeholder={t('admin.postage.optional')}
+                  onInput={(e) =>
+                    setLocal((e.currentTarget as HTMLInputElement).value.replace(/[^\d.,]/g, ''))
+                  }
+                  data-testid="postage-local-input"
+                />
+              </div>
+            )}
             <button
               type="button"
               class="btn-primary"

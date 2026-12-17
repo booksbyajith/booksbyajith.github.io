@@ -28,5 +28,9 @@ describe('postage currency', () => {
       'Rs. 3,250 (≈ USD 10.73 · ≈ NZD 18.53)',
     );
     expect(feeText(3250, null)).toBe('Rs. 3,250');
+    // Amounts typed in by the team are shown exactly.
+    expect(feeText(14816, { usd: 50, local: { currency: 'NZD', amount: 85 }, exact: true })).toBe(
+      'Rs. 14,816 (USD 50.00 · NZD 85.00)',
+    );
   });
 });

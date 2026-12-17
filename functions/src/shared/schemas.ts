@@ -211,6 +211,9 @@ export const updatePostageSchema = z
     orderId: orderIdSchema,
     action: z.enum(['set', 'confirm', 'reject']),
     feeLKR: int(1, 1_000_000).optional(),
+    /** The fee in US dollars and the customer's currency, typed by the team (else worked out). */
+    usd: z.number().positive().max(100_000).optional(),
+    local: z.number().positive().max(100_000_000).optional(),
     note: optText(300),
   })
   .refine((o) => o.action !== 'set' || o.feeLKR !== undefined, { message: 'fee', path: ['feeLKR'] });

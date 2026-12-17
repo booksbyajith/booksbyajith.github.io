@@ -9,7 +9,21 @@ import { parse, requireAdmin, requireAppCheck } from '../lib/guard.js';
 import { log } from '../lib/log.js';
 import { lkrRates } from '../lib/fxRates.js';
 import { postageMessage } from '../lib/messages.js';
-import { convertFee } from '../shared/currency.js';
+import { convertFee, currencyForCountry, type PostageFx } from '../shared/currency.js';
+
+/** Amounts the team typed in: US dollars, and the customer's currency (when it isn't dollars). */
+function typedFx(
+  usd: number | undefined,
+  local: number | undefined,
+  country: string | null | undefined,
+): PostageFx {
+  const cur = currencyForCountry(country);
+  return {
+    usd: usd ?? null,
+    local: local !== undefined && cur && cur !== 'USD' ? { currency: cur, amount: local } : null,
+    exact: true,
+  };
+}
 
 export interface UpdatePostageResult {
   orderId: string;
@@ -30,7 +44,8 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
   const ref = db().collection('orders').doc(input.orderId);
   let oldSlipPath: string | null = null;
   // Today's rates, fetched before the transaction (which may run more than once).
-  const rates = input.action === 'set' ? await lkrRates() : null;
+  const typed = input.usd !== undefined || input.local !== undefined;
+  const rates = input.action === 'set' && !typed ? await lkrRates() : null;
 
   const order = await db().runTransaction(async (tx) => {
     const order = (await tx.get(ref)).data() as OrderDoc | undefined;
@@ -51,7 +66,11 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
         setAt: now,
         slip: null,
         paidAt: null,
-        fx: rates ? convertFee(input.feeLKR!, rates, order.address.country) : null,
+        fx: typed
+          ? typedFx(input.usd, input.local, order.address.country)
+          : rates
+            ? convertFee(input.feeLKR!, rates, order.address.country)
+            : null,
       };
       type = 'postage_fee';
     } else {

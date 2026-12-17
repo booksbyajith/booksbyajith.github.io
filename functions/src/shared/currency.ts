@@ -190,6 +190,8 @@ export interface PostageFx {
   usd: number | null;
   /** Null when the country's currency is US dollars or unknown. */
   local: { currency: string; amount: number } | null;
+  /** Typed in by the team (shown as is), rather than worked out at the day's rate (shown with ≈). */
+  exact?: boolean;
 }
 
 /** "USD 10.80", "NZD 18.20", "JPY 1,620". */
@@ -206,9 +208,10 @@ export function formatMoney(amount: number, currency: string): string {
 /** "≈ USD 10.80 · ≈ NZD 18.20", or '' when there are no rates. */
 export function fxText(fx: PostageFx | null | undefined): string {
   if (!fx) return '';
+  const about = fx.exact ? '' : '≈ ';
   const parts: string[] = [];
-  if (fx.usd !== null) parts.push(`≈ ${formatMoney(fx.usd, 'USD')}`);
-  if (fx.local) parts.push(`≈ ${formatMoney(fx.local.amount, fx.local.currency)}`);
+  if (fx.usd !== null) parts.push(`${about}${formatMoney(fx.usd, 'USD')}`);
+  if (fx.local) parts.push(`${about}${formatMoney(fx.local.amount, fx.local.currency)}`);
   return parts.join(' · ');
 }
 

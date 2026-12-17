@@ -369,6 +369,38 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
   await customer.close();
 });
 
+test('the team can type the exact postage fee in US dollars and the customer currency', async ({
+  page,
+  browser,
+}) => {
+  const orderId = await placeOrder(page);
+  const link = (await page.locator(`a[href*="track/#${orderId}/"]`).first().getAttribute('href'))!;
+  const key = link.split(`#${orderId}/`)[1];
+  const base = { baseURL: test.info().project.use.baseURL };
+  await db.doc(`orders/${orderId}`).update({
+    'address.districtId': 'overseas',
+    'address.country': 'New Zealand',
+    status: 'packed',
+    statusHistory: FieldValue.arrayUnion({ status: 'packed', at: Timestamp.now() }),
+  });
+  await makeUser('admin@example.com', true);
+  const admin = await browser.newPage(base);
+  await adminLogin(admin);
+  await admin.goto(`admin/#/orders/${orderId}`);
+  await admin.fill('[data-testid="postage-fee-input"]', '14816');
+  await admin.fill('[data-testid="postage-usd-input"]', '50');
+  await expect(admin.locator('label[for="postage-local"]')).toHaveText('NZD');
+  await admin.fill('[data-testid="postage-local-input"]', '85.50');
+  await Promise.all([admin.context().waitForEvent('page'), admin.click('[data-testid="postage-set"]')]);
+  await expect(admin.locator('[data-testid="admin-postage-fx"]')).toContainText('USD 50.00 · NZD 85.50');
+  await expect(admin.locator('[data-testid="postage-wa-link"]')).toHaveAttribute('href', /USD%2050\.00/);
+  await admin.close();
+  const customer = await browser.newPage(base);
+  await customer.goto(`track/#${orderId}/${key}`);
+  await expect(customer.locator('[data-testid="postage-fx"]')).toHaveText('USD 50.00 · NZD 85.50');
+  await customer.close();
+});
+
 test('local orders have no postage fee', async ({ page, browser }) => {
   const orderId = await placeOrder(page);
   await db.doc(`orders/${orderId}`).update({ status: 'packed' });
