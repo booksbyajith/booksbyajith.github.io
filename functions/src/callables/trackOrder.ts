@@ -1,3 +1,4 @@
+import { fxText } from '../shared/currency.js';
 import { onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { HASH_SALT, PUBLIC_CALLABLE, corsOrigins } from '../options.js';
 import { trackOrderSchema } from '../shared/schemas.js';
@@ -21,8 +22,19 @@ export interface TrackOrderResult {
   /** Only for the private tracking link: whether "not received" can be reported, and when it was. */
   canReportNotReceived: boolean;
   notReceivedAt: number | null;
-  /** Overseas orders, private link only: the postage fee to pay (and whether a slip can be sent). */
-  postage: { feeLKR: number; status: PostageStatus; canUpload: boolean; paymentRef: string } | null;
+  /**
+   * Overseas orders, private link only, from "packed" on: the postage fee to pay (and whether a slip
+   * can be sent). Before the team sets the fee: status 'pending', fee null.
+   */
+  postage: {
+    feeLKR: number | null;
+    status: PostageStatus | 'pending';
+    canUpload: boolean;
+    paymentRef: string;
+    /** "≈ USD 10.73 · ≈ NZD 18.53" at the rate on the day the fee was set ('' without rates). */
+    fx: string;
+    country: string | null;
+  } | null;
 }
 
 const FAIL_WINDOW = 3600;
@@ -71,8 +83,19 @@ export async function handleTrackOrder(request: CallableRequest<unknown>): Promi
             status: current.postage.status,
             canUpload: current.status === 'packed' && current.postage.status !== 'paid',
             paymentRef: paymentRef(current.orderId),
+            fx: fxText(current.postage.fx),
+            country: current.address.country ?? null,
           }
-        : null,
+        : viaKey && current.address.districtId === OVERSEAS && current.status === 'packed'
+          ? {
+              feeLKR: null,
+              status: 'pending',
+              canUpload: false,
+              paymentRef: paymentRef(current.orderId),
+              fx: '',
+              country: current.address.country ?? null,
+            }
+          : null,
   };
 }
 

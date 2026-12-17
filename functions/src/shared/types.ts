@@ -1,3 +1,4 @@
+import type { PostageFx } from './currency.js';
 import type { Lang } from './constants.js';
 
 export type { Lang };
@@ -144,6 +145,8 @@ export interface Postage {
   setAt: Ts;
   slip: { path: string; contentType: string; sizeBytes: number; sha256: string; at: Ts } | null;
   paidAt: Ts | null;
+  /** The fee in US dollars and the customer's currency at the day's rate (null: rates unavailable). */
+  fx?: PostageFx | null;
 }
 
 export interface OrderDoc {

@@ -26,10 +26,12 @@ interface TrackResult {
   notReceivedAt?: number | null;
   /** Overseas orders only, on a private tracking link, once we've set the postage fee. */
   postage?: {
-    feeLKR: number;
-    status: 'awaiting' | 'submitted' | 'paid';
+    feeLKR: number | null;
+    status: 'pending' | 'awaiting' | 'submitted' | 'paid';
     canUpload: boolean;
     paymentRef: string;
+    fx: string;
+    country: string | null;
   } | null;
 }
 
@@ -152,10 +154,19 @@ function Postage({
     if (needsBank) void fetchPublicConfig().then(setConfig);
   }, [needsBank]);
 
+  // Packed, but the team hasn't worked out the postage to the customer's country yet.
+  if (postage.status === 'pending' || postage.feeLKR === null)
+    return (
+      <div class="card mt-4 p-4" data-testid="postage" data-postage-status="pending">
+        <h2 class="font-sans text-lg font-semibold">{t('track.postage.title')}</h2>
+        <p class="mt-2">{t('track.postage.pending')}</p>
+      </div>
+    );
+  const fee = postage.feeLKR;
   if (postage.status === 'paid')
     return (
       <p class="card mt-4 p-4 font-semibold text-success" data-testid="postage" data-postage-status="paid">
-        ✓ {t('track.postage.paid', { fee: formatLKR(postage.feeLKR) })}
+        ✓ {t('track.postage.paid', { fee: formatLKR(fee) })}
       </p>
     );
   if (!postage.canUpload) return null;
@@ -227,16 +238,26 @@ function Postage({
         </>
       ) : (
         <>
-          <p class="mt-2">{t('track.postage.awaiting', { fee: formatLKR(postage.feeLKR) })}</p>
+          <p class="mt-2">{t('track.postage.awaiting', { fee: formatLKR(fee) })}</p>
           <p class="mt-2 text-2xl font-bold" data-testid="postage-fee">
-            {formatLKR(postage.feeLKR)}
+            {formatLKR(fee)}
           </p>
+          {postage.fx && (
+            <>
+              <p class="text-lg font-semibold" data-testid="postage-fx">
+                {postage.fx}
+              </p>
+              <p class="mt-1 text-sm text-ink-soft">
+                {t('track.postage.fxNote', { country: postage.country ?? '' })}
+              </p>
+            </>
+          )}
           {config && (
             <div class="mt-3">
               <BankDetails
                 bank={config.bank}
                 reference={postage.paymentRef}
-                amountLKR={postage.feeLKR}
+                amountLKR={fee}
                 t={t}
                 bankLogo={bankLogo}
                 id="postage-bank"

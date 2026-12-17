@@ -1,3 +1,4 @@
+import { feeText } from '../shared/currency.js';
 import { OVERSEAS, regionLine } from '../shared/districts.js';
 import { l10nText } from '../shared/l10n.js';
 import { formatLKR } from '../shared/pricing.js';
@@ -252,7 +253,7 @@ export const customerPostage = (order: OrderDoc, siteUrl: string) => {
     siteUrl,
     'postageSubject',
     t.postageBody,
-    [[t.postageFee, formatLKR(order.postage?.feeLKR ?? 0)]],
+    [[t.postageFee, feeText(order.postage?.feeLKR ?? 0, order.postage?.fx)]],
     '',
     undefined,
     t.postagePay,
@@ -262,7 +263,7 @@ export const customerPostage = (order: OrderDoc, siteUrl: string) => {
 /** The customer uploaded the overseas postage slip (attached). */
 export function teamPostageSlip(order: OrderDoc, siteUrl: string): EmailContent {
   const adminUrl = `${siteUrl.replace(/\/+$/, '')}/admin/#/orders/${order.orderId}`;
-  const fee = formatLKR(order.postage?.feeLKR ?? 0);
+  const fee = feeText(order.postage?.feeLKR ?? 0, order.postage?.fx);
   const rows: [string, string][] = [
     ['Order', `<strong>${esc(order.orderId)}</strong>`],
     ['Customer', esc(order.customer.name)],

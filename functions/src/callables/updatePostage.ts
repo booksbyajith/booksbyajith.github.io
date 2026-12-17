@@ -7,7 +7,9 @@ import { Timestamp, bucket, db } from '../lib/admin.js';
 import { fail } from '../lib/errors.js';
 import { parse, requireAdmin, requireAppCheck } from '../lib/guard.js';
 import { log } from '../lib/log.js';
+import { lkrRates } from '../lib/fxRates.js';
 import { postageMessage } from '../lib/messages.js';
+import { convertFee } from '../shared/currency.js';
 
 export interface UpdatePostageResult {
   orderId: string;
@@ -27,6 +29,8 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
   const input = parse(updatePostageSchema, request.data);
   const ref = db().collection('orders').doc(input.orderId);
   let oldSlipPath: string | null = null;
+  // Today's rates, fetched before the transaction (which may run more than once).
+  const rates = input.action === 'set' ? await lkrRates() : null;
 
   const order = await db().runTransaction(async (tx) => {
     const order = (await tx.get(ref)).data() as OrderDoc | undefined;
@@ -41,7 +45,14 @@ export async function handleUpdatePostage(request: CallableRequest<unknown>): Pr
       // Only while packed, and not once the customer has sent a slip (check or reject that first).
       if (order.status !== 'packed') fail('failed-precondition', 'INVALID_TRANSITION');
       if (cur && cur.status !== 'awaiting') fail('failed-precondition', 'POSTAGE_STATE');
-      next = { feeLKR: input.feeLKR!, status: 'awaiting', setAt: now, slip: null, paidAt: null };
+      next = {
+        feeLKR: input.feeLKR!,
+        status: 'awaiting',
+        setAt: now,
+        slip: null,
+        paidAt: null,
+        fx: rates ? convertFee(input.feeLKR!, rates, order.address.country) : null,
+      };
       type = 'postage_fee';
     } else {
       if (!cur || cur.status !== 'submitted') fail('failed-precondition', 'POSTAGE_STATE');

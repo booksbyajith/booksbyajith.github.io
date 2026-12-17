@@ -338,6 +338,10 @@ export const en: Dict = {
   'track.nr.short': 'Please write a few words.',
   'track.nr.error': 'Could not send. Please try again, or contact us on WhatsApp.',
   'track.postage.title': 'Postage fee',
+  'track.postage.pending':
+    "Your books are packed. We're working out the postage to your country and will send you the fee on WhatsApp soon. You can then pay it right here.",
+  'track.postage.fxNote':
+    'Approximate, at the exchange rate on the day the fee was set ({country}). Please transfer the rupee amount; your bank works out the exact amount and may add its own charges.',
   'track.postage.awaiting':
     'Your books are packed. To post them overseas, please pay the postage fee of {fee} to the account below and upload the slip here.',
   'track.postage.upload': 'Upload postage slip',

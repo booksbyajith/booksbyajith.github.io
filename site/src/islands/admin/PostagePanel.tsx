@@ -1,3 +1,4 @@
+import { fxText } from '@shared/currency';
 import { formatLKR } from '@shared/pricing';
 import type { OrderDoc } from '@shared/types';
 import { useState } from 'preact/hooks';
@@ -95,6 +96,12 @@ export function PostagePanel({ orderId, order }: { orderId: string; order: Order
             <span class={`badge ml-2 ${p.status === 'paid' ? 'bg-success text-white' : 'bg-warn-bg'}`}>
               {t(`admin.postage.status.${p.status}` as I18nKey)}
             </span>
+            {p.fx && (
+              <span class="block text-sm text-ink-soft" data-testid="admin-postage-fx">
+                {fxText(p.fx)}
+                {order.address.country ? ` (${order.address.country})` : ''}
+              </span>
+            )}
             {p.status === 'paid' && p.paidAt && (
               <span class="ml-2 text-sm text-ink-soft">{fmtDate(lang, ms(p.paidAt as Ts))}</span>
             )}

@@ -1,3 +1,4 @@
+import { feeText } from '../shared/currency.js';
 import { SITE_URL } from '../options.js';
 import { formatLKR } from '../shared/pricing.js';
 import { bookTitles, buildTrackUrl, buildWaUrl, renderTemplate } from '../shared/templates.js';
@@ -50,7 +51,7 @@ export function postageMessage(order: OrderDoc, kind: 'set' | 'reject', note = '
   const message = renderTemplate(POSTAGE_TEXT[kind][order.lang] || POSTAGE_TEXT[kind].en, {
     name: order.customer.name,
     orderId: order.orderId,
-    fee: formatLKR(order.postage.feeLKR),
+    fee: feeText(order.postage.feeLKR, order.postage.fx),
     link: buildTrackUrl(SITE_URL.value(), order.lang, order.orderId, trackKeyFor(order.orderId)),
     note: note ? ` ${note}` : '',
   });

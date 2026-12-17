@@ -284,11 +284,12 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
     statusHistory: FieldValue.arrayUnion({ status: 'packed', at: now }),
   });
 
-  // Before a fee is set, the tracking link shows nothing to pay.
+  // Before a fee is set, the tracking link says the postage fee is coming, with nothing to pay yet.
   const customer = await browser.newPage(base);
   await customer.goto(`track/#${orderId}/${key}`);
   await expect(customer.locator('[data-testid="track-status"]')).toBeVisible();
-  await expect(customer.locator('[data-testid="postage"]')).toHaveCount(0);
+  await expect(customer.locator('[data-testid="postage"]')).toHaveAttribute('data-postage-status', 'pending');
+  await expect(customer.locator('[data-testid="postage-file"]')).toHaveCount(0);
 
   // The admin sets the fee; a WhatsApp message opens and the customer is emailed.
   await makeUser('admin@example.com', true);
@@ -308,6 +309,8 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
     return m.length ? m : null;
   });
   expect(JSON.stringify(mail[0])).toContain('3,250');
+  expect(JSON.stringify(mail[0])).toContain('USD 10.73');
+  await expect(admin.locator('[data-testid="admin-postage-fx"]')).toContainText('AUD 16.25');
   // Posting before the fee is paid shows a warning.
   await admin.click('[data-action-to="dispatched"]');
   await expect(admin.locator('[data-testid="postage-unpaid-warning"]')).toBeVisible();
@@ -320,6 +323,8 @@ test('overseas orders pay the postage fee from the tracking link once packed', a
     'awaiting',
   );
   await expect(customer.locator('[data-testid="postage-fee"]')).toContainText('3,250');
+  // Also in US dollars and the customer's own currency (emulator rates: 1 LKR = 0.0033 USD, 0.005 AUD).
+  await expect(customer.locator('[data-testid="postage-fx"]')).toHaveText('≈ USD 10.73 · ≈ AUD 16.25');
   await expect(customer.locator('#postage-bank-h')).toBeVisible();
   await customer
     .locator('[data-testid="postage-file"]')
@@ -363,5 +368,9 @@ test('local orders have no postage fee', async ({ page, browser }) => {
   await admin.goto(`admin/#/orders/${orderId}`);
   await expect(admin.locator('[data-testid="detail-status"]')).toBeVisible();
   await expect(admin.locator('[data-testid="admin-postage"]')).toHaveCount(0);
+  const link = (await page.locator(`a[href*="track/#${orderId}/"]`).first().getAttribute('href'))!;
+  await page.goto(`track/#${orderId}/${link.split(`#${orderId}/`)[1]}`);
+  await expect(page.locator('[data-testid="track-status"]')).toBeVisible();
+  await expect(page.locator('[data-testid="postage"]')).toHaveCount(0);
   await admin.close();
 });
